@@ -21,7 +21,7 @@ class RoomHardeningTest {
 
  @Before fun setUp() {
   context=ApplicationProvider.getApplicationContext()
-  db=Room.inMemoryDatabaseBuilder(context,AppDatabase::class.java).allowMainThreadQueries().build()
+  db=Room.inMemoryDatabaseBuilder(context,AppDatabase::class.java).addCallback(AppDatabase.CALLBACK).allowMainThreadQueries().build()
  }
  @After fun tearDown(){ db.close() }
 
