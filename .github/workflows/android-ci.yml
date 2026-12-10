@@ -46,7 +46,13 @@ jobs:
         timeout-minutes: 10
         run: |
           set -euo pipefail
+          # Keep AVD creation and emulator lookup on one explicit directory.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/android-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo "no" | avdmanager create avd -n sitelead-ci -k "system-images;android-35;google_apis;x86_64" --device pixel_2 --force
+          echo "Created AVD files:"
+          find "$ANDROID_AVD_HOME" -maxdepth 2 -type f -print
+          avdmanager list avd
           adb start-server
           EMULATOR_BIN="$ANDROID_HOME/emulator/emulator"
           if [[ ! -x "$EMULATOR_BIN" ]]; then
@@ -54,7 +60,7 @@ jobs:
             ls -la "$ANDROID_HOME" "$ANDROID_HOME/emulator" 2>&1 || true
             exit 1
           fi
-          "$EMULATOR_BIN" -avd sitelead-ci -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > "$RUNNER_TEMP/sitelead-emulator.log" 2>&1 &
+          ANDROID_AVD_HOME="$ANDROID_AVD_HOME" "$EMULATOR_BIN" -avd sitelead-ci -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > "$RUNNER_TEMP/sitelead-emulator.log" 2>&1 &
           EMULATOR_PID=$!
           cleanup_emulator() {
             adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
