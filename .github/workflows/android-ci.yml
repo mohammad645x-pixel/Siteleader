@@ -58,12 +58,28 @@ jobs:
       - name: Decode and verify release keystore
         env:
           SITELEAD_KEYSTORE_BASE64: ${{ secrets.SITELEAD_KEYSTORE_BASE64 }}
+          SITELEAD_KEYSTORE_PASSWORD: ${{ secrets.SITELEAD_KEYSTORE_PASSWORD }}
+          SITELEAD_KEY_ALIAS: ${{ secrets.SITELEAD_KEY_ALIAS }}
         run: |
           set -euo pipefail
           mkdir -p app/build/signing
-          printf '%s' "$SITELEAD_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > app/build/signing/release.jks
+          python3 - <<'PY'
+          import base64, os, re, sys
+          raw = re.sub(r"\\s+", "", os.environ["SITELEAD_KEYSTORE_BASE64"])
+          raw = raw.replace("-", "+").replace("_", "/")
+          raw += "=" * ((4 - len(raw) % 4) % 4)
+          try:
+              decoded = base64.b64decode(raw, validate=True)
+          except Exception:
+              sys.exit("::error::SITELEAD_KEYSTORE_BASE64 is not valid Base64. Replace it with the Base64 value generated from the actual .jks file.")
+          if not decoded:
+              sys.exit("::error::Decoded keystore is empty.")
+          with open("app/build/signing/release.jks", "wb") as f:
+              f.write(decoded)
+          PY
           test -s app/build/signing/release.jks
-          echo "Release keystore exists and is non-empty at app/build/signing/release.jks"
+          keytool -list -keystore app/build/signing/release.jks -storepass "$SITELEAD_KEYSTORE_PASSWORD" -alias "$SITELEAD_KEY_ALIAS" >/dev/null
+          echo "Keystore Base64, file integrity, store password, and alias verified."
 
       - name: Assemble signed release APK
         env:
