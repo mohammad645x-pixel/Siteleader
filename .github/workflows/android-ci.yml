@@ -11,12 +11,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-ci-${{ github.ref }}
+  # Versioned key lets the corrected workflow bypass older runs stuck in the previous emulator bootstrap.
+  group: android-ci-v2-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -30,7 +32,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools emulator platforms;android-35 build-tools;35.0.0 system-images;android-35;google_apis;x86_64'
 
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -40,13 +42,61 @@ jobs:
       - name: Unit tests
         run: gradle testDebugUnitTest --no-daemon
 
+      - name: Create and boot Room test emulator
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          echo "no" | avdmanager create avd -n sitelead-ci -k "system-images;android-35;google_apis;x86_64" --device pixel_2 --force
+          adb start-server
+          emulator -avd sitelead-ci -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > "$RUNNER_TEMP/sitelead-emulator.log" 2>&1 &
+          EMULATOR_PID=$!
+          cleanup_emulator() {
+            adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
+            kill "$EMULATOR_PID" >/dev/null 2>&1 || true
+          }
+          trap cleanup_emulator EXIT
+
+          echo "Waiting up to 240 seconds for emulator-5554 to register with ADB..."
+          device_deadline=$((SECONDS + 240))
+          until adb devices | awk '$1 == "emulator-5554" && $2 == "device" { found=1 } END { exit !found }'; do
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "::error::Android emulator process exited before registering with ADB."
+              cat "$RUNNER_TEMP/sitelead-emulator.log"
+              exit 1
+            fi
+            if (( SECONDS >= device_deadline )); then
+              echo "::error::Timed out waiting for emulator-5554 to appear in adb devices."
+              adb devices -l || true
+              cat "$RUNNER_TEMP/sitelead-emulator.log"
+              exit 1
+            fi
+            sleep 5
+          done
+
+          echo "Waiting up to 180 seconds for Android boot completion..."
+          boot_deadline=$((SECONDS + 180))
+          until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
+            if (( SECONDS >= boot_deadline )); then
+              echo "::error::Emulator connected but Android did not finish booting within 180 seconds."
+              adb devices -l || true
+              cat "$RUNNER_TEMP/sitelead-emulator.log"
+              exit 1
+            fi
+            sleep 5
+          done
+
+          adb -s emulator-5554 shell settings put global window_animation_scale 0
+          adb -s emulator-5554 shell settings put global transition_animation_scale 0
+          adb -s emulator-5554 shell settings put global animator_duration_scale 0
+          adb -s emulator-5554 shell input keyevent 82
+
       - name: Room instrumentation and migration tests
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          profile: pixel_2
-          script: gradle connectedDebugAndroidTest --no-daemon
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          adb devices -l
+          adb -s emulator-5554 get-state
+          gradle connectedDebugAndroidTest --no-daemon
 
       - name: Generate and verify Room schema
         run: |
