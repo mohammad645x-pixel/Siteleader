@@ -48,7 +48,13 @@ jobs:
           set -euo pipefail
           echo "no" | avdmanager create avd -n sitelead-ci -k "system-images;android-35;google_apis;x86_64" --device pixel_2 --force
           adb start-server
-          emulator -avd sitelead-ci -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > "$RUNNER_TEMP/sitelead-emulator.log" 2>&1 &
+          EMULATOR_BIN="$ANDROID_HOME/emulator/emulator"
+          if [[ ! -x "$EMULATOR_BIN" ]]; then
+            echo "::error::Android emulator package is missing at $EMULATOR_BIN."
+            ls -la "$ANDROID_HOME" "$ANDROID_HOME/emulator" 2>&1 || true
+            exit 1
+          fi
+          "$EMULATOR_BIN" -avd sitelead-ci -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > "$RUNNER_TEMP/sitelead-emulator.log" 2>&1 &
           EMULATOR_PID=$!
           cleanup_emulator() {
             adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
