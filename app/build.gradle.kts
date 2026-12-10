@@ -7,7 +7,7 @@ plugins {
 }
 
 val ciBuildNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").orElse("1").get()
-val releaseStoreFile = layout.buildDirectory.file("signing/release.jks")
+val releaseStoreFile = rootProject.layout.projectDirectory.file("app/build/signing/release.jks")
 val encodedKeystore = providers.environmentVariable("SITELEAD_KEYSTORE_BASE64")
 val keystorePassword = providers.environmentVariable("SITELEAD_KEYSTORE_PASSWORD")
 val keyAliasValue = providers.environmentVariable("SITELEAD_KEY_ALIAS")
@@ -74,17 +74,23 @@ tasks.register("verifyReleaseSigning") {
         check(hasSigningSecrets) {
             "Permanent release signing is not configured. Add SITELEAD_KEYSTORE_BASE64, SITELEAD_KEYSTORE_PASSWORD, SITELEAD_KEY_ALIAS and SITELEAD_KEY_PASSWORD as GitHub Actions secrets. No debug-signing fallback is allowed."
         }
-        val output = releaseStoreFile.get().asFile
+        val output = releaseStoreFile.asFile
         output.parentFile.mkdirs()
-        output.writeBytes(Base64.getDecoder().decode(encodedKeystore.get()))
-        check(output.length() > 0L) { "Decoded keystore is empty." }
+        val normalizedBase64 = encodedKeystore.get().filterNot { it.isWhitespace() }
+        val decoded = Base64.getDecoder().decode(normalizedBase64)
+        check(decoded.isNotEmpty()) { "Decoded keystore is empty." }
+        output.writeBytes(decoded)
+        check(output.isFile && output.length() > 0L) {
+            "Release keystore was not created at ${output.absolutePath}."
+        }
     }
 }
 
-tasks.matching { it.name == "assembleRelease" }.configureEach {
+// validateSigningRelease runs before packageRelease; make key preparation a
+// direct prerequisite of validation to avoid task-graph ordering races.
+tasks.matching { it.name == "validateSigningRelease" || it.name == "assembleRelease" }.configureEach {
     dependsOn("verifyReleaseSigning")
 }
-
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
