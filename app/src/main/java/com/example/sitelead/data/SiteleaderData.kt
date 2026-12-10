@@ -12,8 +12,8 @@ object AttendanceStatus {
     const val PRESENT = "PRESENT"
     const val ABSENT = "ABSENT"
     const val LATE = "LATE"
-    const val EXCUSED = "EXCUSED"
-    val all = setOf(PRESENT, ABSENT, LATE, EXCUSED)
+    const val LEAVE = "LEAVE"
+    val all = setOf(PRESENT, ABSENT, LATE, LEAVE)
 }
 object HvacTaskStatus {
     const val PENDING = "PENDING"
