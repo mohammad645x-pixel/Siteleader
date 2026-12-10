@@ -53,6 +53,21 @@ jobs:
           echo "Created AVD files:"
           find "$ANDROID_AVD_HOME" -maxdepth 2 -type f -print
           avdmanager list avd
+          # GitHub-hosted runners may expose /dev/kvm with restrictive group permissions.
+          # Repair permissions on this ephemeral runner; fall back to software acceleration if unavailable.
+          echo "Runner identity and KVM device diagnostics:"
+          id
+          ls -l /dev/kvm 2>&1 || true
+          getent group kvm || true
+          ACCEL_MODE="off"
+          if [[ -e /dev/kvm ]]; then
+            if sudo -n chmod 666 /dev/kvm 2>/dev/null && [[ -r /dev/kvm && -w /dev/kvm ]]; then
+              ACCEL_MODE="on"
+            elif [[ -r /dev/kvm && -w /dev/kvm ]]; then
+              ACCEL_MODE="on"
+            fi
+          fi
+          echo "Android emulator acceleration mode: $ACCEL_MODE"
           adb start-server
           EMULATOR_BIN="$ANDROID_HOME/emulator/emulator"
           if [[ ! -x "$EMULATOR_BIN" ]]; then
@@ -60,7 +75,7 @@ jobs:
             ls -la "$ANDROID_HOME" "$ANDROID_HOME/emulator" 2>&1 || true
             exit 1
           fi
-          ANDROID_AVD_HOME="$ANDROID_AVD_HOME" "$EMULATOR_BIN" -avd sitelead-ci -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > "$RUNNER_TEMP/sitelead-emulator.log" 2>&1 &
+          ANDROID_AVD_HOME="$ANDROID_AVD_HOME" "$EMULATOR_BIN" -avd sitelead-ci -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel "$ACCEL_MODE" -no-snapshot -wipe-data > "$RUNNER_TEMP/sitelead-emulator.log" 2>&1 &
           EMULATOR_PID=$!
           cleanup_emulator() {
             adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
@@ -69,7 +84,7 @@ jobs:
           trap cleanup_emulator EXIT
 
           echo "Waiting up to 240 seconds for emulator-5554 to register with ADB..."
-          device_deadline=$((SECONDS + 240))
+          device_deadline=$((SECONDS + 360))
           until adb devices | awk '$1 == "emulator-5554" && $2 == "device" { found=1 } END { exit !found }'; do
             if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
               echo "::error::Android emulator process exited before registering with ADB."
@@ -86,7 +101,7 @@ jobs:
           done
 
           echo "Waiting up to 180 seconds for Android boot completion..."
-          boot_deadline=$((SECONDS + 180))
+          boot_deadline=$((SECONDS + 300))
           until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
             if (( SECONDS >= boot_deadline )); then
               echo "::error::Emulator connected but Android did not finish booting within 180 seconds."
