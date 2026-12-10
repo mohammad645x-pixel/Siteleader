@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: android-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -32,9 +32,14 @@ jobs:
 
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Unit tests
         run: gradle testDebugUnitTest --no-daemon
+
+      - name: Assemble debug smoke-test APK
+        run: gradle assembleDebug --no-daemon
 
       - name: Verify signing secrets are present
         env:
