@@ -68,6 +68,13 @@ private fun FieldApp() {
                 containerColor = MaterialTheme.colorScheme.background,
                 topBar = {
                     TopAppBar(
+                        navigationIcon = {
+                            if (current != FieldScreen.DASHBOARD) {
+                                IconButton(onClick = { current = FieldScreen.DASHBOARD }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = if (arabic) "رجوع" else "Back")
+                                }
+                            }
+                        },
                         title = {
                             Column {
                                 Text(if (arabic) "متابعة الموقع" else "Field Operations", fontWeight = FontWeight.Bold)
@@ -83,27 +90,12 @@ private fun FieldApp() {
                     )
                 }
             ) { padding ->
-                Row(Modifier.fillMaxSize().padding(padding)) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        header = { Icon(Icons.Default.Construction, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 12.dp).size(26.dp)) }
-                    ) {
-                        FieldScreen.entries.forEach { screen ->
-                            NavigationRailItem(
-                                selected = current == screen,
-                                onClick = { current = screen },
-                                icon = { Icon(screen.icon, contentDescription = if (arabic) screen.ar else screen.en) },
-                                label = { Text(if (arabic) screen.ar else screen.en, fontSize = 9.sp, maxLines = 2) }
-                            )
-                        }
-                    }
-                    FieldScreenContent(
-                        screen = current,
-                        arabic = arabic,
-                        onOpen = { current = it },
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    )
-                }
+                FieldScreenContent(
+                    screen = current,
+                    arabic = arabic,
+                    onOpen = { current = it },
+                    modifier = Modifier.fillMaxSize().padding(padding)
+                )
             }
         }
     }
