@@ -55,6 +55,16 @@ jobs:
           test -n "$SITELEAD_KEY_ALIAS" || (echo "::error::Missing SITELEAD_KEY_ALIAS" && exit 1)
           test -n "$SITELEAD_KEY_PASSWORD" || (echo "::error::Missing SITELEAD_KEY_PASSWORD" && exit 1)
 
+      - name: Decode and verify release keystore
+        env:
+          SITELEAD_KEYSTORE_BASE64: ${{ secrets.SITELEAD_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p app/build/signing
+          printf '%s' "$SITELEAD_KEYSTORE_BASE64" | tr -d '\\n\\r' | base64 --decode > app/build/signing/release.jks
+          test -s app/build/signing/release.jks
+          echo "Release keystore exists and is non-empty at app/build/signing/release.jks"
+
       - name: Assemble signed release APK
         env:
           SITELEAD_KEYSTORE_BASE64: ${{ secrets.SITELEAD_KEYSTORE_BASE64 }}
@@ -62,6 +72,12 @@ jobs:
           SITELEAD_KEY_ALIAS: ${{ secrets.SITELEAD_KEY_ALIAS }}
           SITELEAD_KEY_PASSWORD: ${{ secrets.SITELEAD_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
+
+      - name: Remove temporary signing material
+        if: always()
+        run: |
+          rm -f app/build/signing/release.jks
+          rmdir app/build/signing 2>/dev/null || true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
