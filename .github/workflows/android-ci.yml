@@ -64,8 +64,8 @@ jobs:
           set -euo pipefail
           mkdir -p app/build/signing
           python3 - <<'PY'
-          import base64, os, re, sys
-          raw = re.sub(r"\\s+", "", os.environ["SITELEAD_KEYSTORE_BASE64"])
+          import base64, os, sys
+          raw = "".join(os.environ["SITELEAD_KEYSTORE_BASE64"].split())
           raw = raw.replace("-", "+").replace("_", "/")
           raw += "=" * ((4 - len(raw) % 4) % 4)
           try:
