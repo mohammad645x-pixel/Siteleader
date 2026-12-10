@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p app/build/signing
-          printf '%s' "$SITELEAD_KEYSTORE_BASE64" | tr -d '\n\r' | base64 --decode > app/build/signing/release.jks
+          printf '%s' "$SITELEAD_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > app/build/signing/release.jks
           test -s app/build/signing/release.jks
           echo "Release keystore exists and is non-empty at app/build/signing/release.jks"
 
