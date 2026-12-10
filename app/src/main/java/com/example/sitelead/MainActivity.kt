@@ -24,11 +24,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.sitelead.dashboard.DashboardStats
+import com.example.sitelead.data.SiteleaderRepository
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { FieldApp() }
+        val repository = (application as SiteleaderApplication).repository
+        setContent { FieldApp(repository) }
     }
 }
 
@@ -50,10 +54,12 @@ private val DarkBg = Color(0xFF0D1420)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FieldApp() {
+private fun FieldApp(repository: SiteleaderRepository) {
     var dark by remember { mutableStateOf(false) }
     var arabic by remember { mutableStateOf(false) }
     var current by remember { mutableStateOf(FieldScreen.DASHBOARD) }
+    val today = remember { LocalDate.now().toEpochDay() }
+    val dashboardStats by repository.observeDashboard(today).collectAsState(initial = DashboardStats())
     val colors = if (dark) darkColorScheme(
         primary = Color(0xFF78A4FF), background = DarkBg, surface = Color(0xFF172235),
         onSurface = Color(0xFFEAF0FA), onBackground = Color(0xFFEAF0FA)
@@ -93,6 +99,7 @@ private fun FieldApp() {
                 FieldScreenContent(
                     screen = current,
                     arabic = arabic,
+                    dashboardStats = dashboardStats,
                     onOpen = { current = it },
                     modifier = Modifier.fillMaxSize().padding(padding)
                 )
@@ -105,6 +112,7 @@ private fun FieldApp() {
 private fun FieldScreenContent(
     screen: FieldScreen,
     arabic: Boolean,
+    dashboardStats: DashboardStats,
     onOpen: (FieldScreen) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -124,7 +132,7 @@ private fun FieldScreenContent(
         }
         when (screen) {
             FieldScreen.DASHBOARD -> {
-                item { MetricGrid(arabic) }
+                item { MetricGrid(arabic, dashboardStats) }
                 item { SectionHeading(if (arabic) "مسارات العمل" else "Workflows") }
                 items(FieldScreen.entries.filter { it != FieldScreen.DASHBOARD }) { destination ->
                     DestinationCard(destination, arabic) { onOpen(destination) }
@@ -146,15 +154,15 @@ private fun FieldScreenContent(
 }
 
 @Composable
-private fun MetricGrid(arabic: Boolean) {
+private fun MetricGrid(arabic: Boolean, stats: DashboardStats) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricCard(if (arabic) "الأبراج" else "Towers", "—", Modifier.weight(1f))
-            MetricCard(if (arabic) "الشقق" else "Apartments", "—", Modifier.weight(1f))
+            MetricCard(if (arabic) "الأبراج" else "Towers", stats.towerCount.toString(), Modifier.weight(1f))
+            MetricCard(if (arabic) "الشقق" else "Apartments", stats.apartmentCount.toString(), Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricCard(if (arabic) "عمال اليوم" else "Workers today", "—", Modifier.weight(1f))
-            MetricCard(if (arabic) "إنجاز اليوم" else "Today's progress", "—", Modifier.weight(1f))
+            MetricCard(if (arabic) "عمال اليوم" else "Workers today", stats.workersPresentToday.toString(), Modifier.weight(1f))
+            MetricCard(if (arabic) "إنجاز اليوم" else "Daily progress", "${stats.progressPercent}%", Modifier.weight(1f))
         }
     }
 }
