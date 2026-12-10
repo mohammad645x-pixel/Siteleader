@@ -42,19 +42,17 @@ jobs:
       - name: Unit tests
         run: gradle testDebugUnitTest --no-daemon
 
-      - name: Create and boot Room test emulator
-        timeout-minutes: 10
+      - name: Boot emulator and run Room instrumentation/migration tests
+        timeout-minutes: 25
         run: |
           set -euo pipefail
-          # Keep AVD creation and emulator lookup on one explicit directory.
           export ANDROID_AVD_HOME="$RUNNER_TEMP/android-avd"
           mkdir -p "$ANDROID_AVD_HOME"
           echo "no" | avdmanager create avd -n sitelead-ci -k "system-images;android-35;google_apis;x86_64" --device pixel_2 --force
           echo "Created AVD files:"
           find "$ANDROID_AVD_HOME" -maxdepth 2 -type f -print
           avdmanager list avd
-          # GitHub-hosted runners may expose /dev/kvm with restrictive group permissions.
-          # Repair permissions on this ephemeral runner; fall back to software acceleration if unavailable.
+
           echo "Runner identity and KVM device diagnostics:"
           id
           ls -l /dev/kvm 2>&1 || true
@@ -68,6 +66,7 @@ jobs:
             fi
           fi
           echo "Android emulator acceleration mode: $ACCEL_MODE"
+
           adb start-server
           EMULATOR_BIN="$ANDROID_HOME/emulator/emulator"
           if [[ ! -x "$EMULATOR_BIN" ]]; then
@@ -75,15 +74,18 @@ jobs:
             ls -la "$ANDROID_HOME" "$ANDROID_HOME/emulator" 2>&1 || true
             exit 1
           fi
-          ANDROID_AVD_HOME="$ANDROID_AVD_HOME" "$EMULATOR_BIN" -avd sitelead-ci -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel "$ACCEL_MODE" -no-snapshot -wipe-data > "$RUNNER_TEMP/sitelead-emulator.log" 2>&1 &
+
+          "$EMULATOR_BIN" -avd sitelead-ci -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel "$ACCEL_MODE" -no-snapshot -wipe-data > "$RUNNER_TEMP/sitelead-emulator.log" 2>&1 &
           EMULATOR_PID=$!
           cleanup_emulator() {
+            echo "Cleaning up Room test emulator..."
             adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
             kill "$EMULATOR_PID" >/dev/null 2>&1 || true
+            wait "$EMULATOR_PID" 2>/dev/null || true
           }
           trap cleanup_emulator EXIT
 
-          echo "Waiting up to 240 seconds for emulator-5554 to register with ADB..."
+          echo "Waiting up to 360 seconds for emulator-5554 to register with ADB..."
           device_deadline=$((SECONDS + 360))
           until adb devices | awk '$1 == "emulator-5554" && $2 == "device" { found=1 } END { exit !found }'; do
             if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
@@ -100,11 +102,11 @@ jobs:
             sleep 5
           done
 
-          echo "Waiting up to 180 seconds for Android boot completion..."
+          echo "Waiting up to 300 seconds for Android boot completion..."
           boot_deadline=$((SECONDS + 300))
-          until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
+          until [[ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; do
             if (( SECONDS >= boot_deadline )); then
-              echo "::error::Emulator connected but Android did not finish booting within 180 seconds."
+              echo "::error::Emulator connected but Android did not finish booting within 300 seconds."
               adb devices -l || true
               cat "$RUNNER_TEMP/sitelead-emulator.log"
               exit 1
@@ -117,14 +119,15 @@ jobs:
           adb -s emulator-5554 shell settings put global animator_duration_scale 0
           adb -s emulator-5554 shell input keyevent 82
 
-      - name: Room instrumentation and migration tests
-        timeout-minutes: 15
-        run: |
-          set -euo pipefail
+          echo "Verifying emulator remains online immediately before instrumentation tests..."
           adb devices -l
-          adb -s emulator-5554 get-state
+          test "$(adb -s emulator-5554 get-state)" = "device"
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = "1"
+
+          echo "Running Room instrumentation and migration tests while emulator stays alive..."
           gradle connectedDebugAndroidTest --no-daemon
 
+          echo "Room instrumentation/migration tests completed. Emulator will now be cleaned up by EXIT trap."
       - name: Generate and verify Room schema
         run: |
           gradle kspDebugKotlin --no-daemon
