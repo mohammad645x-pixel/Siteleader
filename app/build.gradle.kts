@@ -33,7 +33,7 @@ android {
     signingConfigs {
         if (hasSigningSecrets) {
             create("release") {
-                storeFile = releaseStoreFile.get().asFile
+                storeFile = releaseStoreFile.asFile
                 storePassword = keystorePassword.get()
                 keyAlias = keyAliasValue.get()
                 keyPassword = keyPasswordValue.get()
