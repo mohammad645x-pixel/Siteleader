@@ -75,13 +75,8 @@ tasks.register("verifyReleaseSigning") {
             "Permanent release signing is not configured. Add SITELEAD_KEYSTORE_BASE64, SITELEAD_KEYSTORE_PASSWORD, SITELEAD_KEY_ALIAS and SITELEAD_KEY_PASSWORD as GitHub Actions secrets. No debug-signing fallback is allowed."
         }
         val output = releaseStoreFile.asFile
-        output.parentFile.mkdirs()
-        val normalizedBase64 = encodedKeystore.get().filterNot { it.isWhitespace() }
-        val decoded = Base64.getDecoder().decode(normalizedBase64)
-        check(decoded.isNotEmpty()) { "Decoded keystore is empty." }
-        output.writeBytes(decoded)
         check(output.isFile && output.length() > 0L) {
-            "Release keystore was not created at ${output.absolutePath}."
+            "Verified release keystore is missing or empty at ${output.absolutePath}. The CI decode-and-keytool validation step must run before assembleRelease."
         }
     }
 }
