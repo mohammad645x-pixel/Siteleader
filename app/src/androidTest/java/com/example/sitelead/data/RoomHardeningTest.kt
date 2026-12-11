@@ -81,6 +81,46 @@ class RoomHardeningTest{
   assertEquals(0,anotherDay.completedTasksToday);assertEquals(0,anotherDay.totalTasksToday)
  }
 
+ @Test fun savedProjectContextIsRestoredAndValidatedAgainstRoomHierarchy()=runBlocking{
+  db.site().insert(SiteEntity("s","Site","S"));db.tower().insert(TowerEntity("t","s","Tower","T"))
+  db.floor().insert(FloorEntity("f","t",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("a","f","101"))
+  val repo=RoomSiteleaderRepository(db)
+  repo.restoreAppState()
+  // Each update reads the latest Room row inside a transaction, not a captured Compose snapshot.
+  repo.updateAppState{it.copy(activeSiteId="s")}
+  repo.updateAppState{it.copy(activeParentId="t",activeParentType="TOWER")}
+  repo.updateAppState{it.copy(activeFloorId="f")}
+  repo.updateAppState{it.copy(activeApartmentId="a")}
+  val restored=repo.restoreAppState()
+  assertEquals("s",restored.activeSiteId);assertEquals("t",restored.activeParentId)
+  assertEquals("TOWER",restored.activeParentType);assertEquals("f",restored.activeFloorId)
+  assertEquals("a",restored.activeApartmentId)
+  // A stale/deleted child selection is cleared without losing the valid site.
+  repo.saveAppState(restored.copy(activeApartmentId="missing"))
+  val repaired=repo.restoreAppState()
+  assertEquals("s",repaired.activeSiteId);assertEquals("t",repaired.activeParentId)
+  assertEquals("f",repaired.activeFloorId);assertEquals(null,repaired.activeApartmentId)
+ }
+ @Test fun taskAssignmentReassignmentAndUnassignmentAreSiteScopedAndLiveInWorkLog()=runBlocking{
+  db.site().insert(SiteEntity("s1","Site One","S1"));db.site().insert(SiteEntity("s2","Site Two","S2"))
+  db.tower().insert(TowerEntity("t1","s1","Tower One","T1"));db.tower().insert(TowerEntity("t2","s2","Tower Two","T2"))
+  db.floor().insert(FloorEntity("f1","t1",null,"GF","Ground"));db.floor().insert(FloorEntity("f2","t2",null,"GF","Ground"))
+  db.apartment().insert(ApartmentEntity("a1","f1","101"));db.apartment().insert(ApartmentEntity("a2","f2","201"))
+  db.worker().insert(WorkerEntity("w1","s1","W1","Worker One"));db.worker().insert(WorkerEntity("w2","s1","W2","Worker Two"));db.worker().insert(WorkerEntity("w3","s2","W3","Other Site Worker"))
+  db.task().insert(HvacWorkTaskEntity("task1","a1","FCU Installation","FCU_INSTALL",scheduledDate=20_000L))
+  val repo=RoomSiteleaderRepository(db)
+  repo.assignTaskToWorker("task1","w1","s1")
+  var log=db.worker().workLogForSite("s1").first()
+  assertEquals(1,log.size);assertEquals("Worker One",log.single().workerName)
+  repo.assignTaskToWorker("task1","w2","s1")
+  log=db.worker().workLogForSite("s1").first()
+  assertEquals(1,log.size);assertEquals("Worker Two",log.single().workerName)
+  assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("task1","w3","s1")}}
+  assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("task1","w1","s2")}}
+  repo.unassignTask("task1","s1")
+  assertEquals(0,db.worker().workLogForSite("s1").first().size)
+  assertEquals(null,db.task().forApartment("a1").first().single().assignedWorkerId)
+ }
  @Test fun hvacCompletionUpdatesDashboardAndCanReopen()=runBlocking{
   db.site().insert(SiteEntity("s","Site","S"));db.tower().insert(TowerEntity("t","s","Tower","T"));db.floor().insert(FloorEntity("f","t",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("a","f","101"))
   val repo=RoomSiteleaderRepository(db);val day=LocalDate.now().toEpochDay()

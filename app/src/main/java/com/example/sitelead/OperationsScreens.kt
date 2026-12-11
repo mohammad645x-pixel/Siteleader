@@ -40,6 +40,8 @@ internal fun AttendanceScreen(
     tasks: List<HvacWorkTaskEntity>,
     workerWorkLog: List<WorkerWorkLogRow>,
     siteSelected: Boolean,
+    onAssignTask: (HvacWorkTaskEntity, String) -> Unit,
+    onUnassignTask: (HvacWorkTaskEntity) -> Unit,
     onAddWorker: (String, String) -> Unit,
     onMark: (WorkerEntity, String) -> Unit
 ) {
@@ -113,6 +115,73 @@ internal fun AttendanceScreen(
             enabled = siteSelected && name.isNotBlank() && code.isNotBlank(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
         ) { Text(if (arabic) "حفظ العامل" else "Save worker") }
+        HorizontalDivider()
+        Text(if (arabic) "إسناد مهام الشقة المحددة" else "Assign tasks in the selected apartment", style = MaterialTheme.typography.titleLarge)
+        Text(
+            if (arabic) "اختر العامل لكل مهمة. يمكن تغيير الإسناد أو إلغاؤه، وسيظهر التغيير مباشرة في سجل العمل." else "Choose a worker for each task. Assignments can be changed or removed and are reflected in the live work log.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (tasks.isEmpty()) {
+            Text(if (arabic) "لا توجد مهام في الشقة المحددة لإسنادها. اختر شقة وأضف مهام HVAC أولاً." else "There are no tasks in the selected apartment to assign. Select an apartment and add HVAC tasks first.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            tasks.forEach { task ->
+                var menuExpanded by remember(task.id) { mutableStateOf(false) }
+                var selectedWorkerId by remember(task.id, task.assignedWorkerId) { mutableStateOf(task.assignedWorkerId.orEmpty()) }
+                val assignedWorker = workers.firstOrNull { it.id == task.assignedWorkerId }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(task.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (arabic) "الحالة: ${taskStatusLabel(task.status, true)}" else "Status: ${taskStatusLabel(task.status, false)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            if (assignedWorker != null) {
+                                if (arabic) "المسند إليه حالياً: ${assignedWorker.fullName}" else "Currently assigned: ${assignedWorker.fullName}"
+                            } else if (task.assignedWorkerId != null) {
+                                if (arabic) "العامل المسند إليه غير موجود ضمن عمال الموقع الحالي" else "Assigned worker is not in the active site's worker list"
+                            } else {
+                                if (arabic) "غير مسندة" else "Unassigned"
+                            },
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Box {
+                            OutlinedButton(onClick = { menuExpanded = true }, enabled = siteSelected && workers.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                Text(workers.firstOrNull { it.id == selectedWorkerId }?.let { "${it.fullName} · ${it.employeeCode}" } ?: if (arabic) "اختر العامل" else "Choose worker")
+                            }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                workers.forEach { worker ->
+                                    DropdownMenuItem(
+                                        text = { Text("${worker.fullName} · ${worker.employeeCode}") },
+                                        onClick = { selectedWorkerId = worker.id; menuExpanded = false }
+                                    )
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { onAssignTask(task, selectedWorkerId) },
+                                enabled = siteSelected && selectedWorkerId.isNotBlank() && selectedWorkerId != task.assignedWorkerId,
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text(if (task.assignedWorkerId == null) { if (arabic) "إسناد" else "Assign" } else { if (arabic) "تغيير الإسناد" else "Reassign" }) }
+                            if (task.assignedWorkerId != null) {
+                                OutlinedButton(
+                                    onClick = { onUnassignTask(task); selectedWorkerId = "" },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) { Text(if (arabic) "إلغاء الإسناد" else "Unassign") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         Text(if (arabic) "سجل إسناد الأعمال للعمال" else "Worker Assignment & Work Log", style = MaterialTheme.typography.titleLarge)
         if (workerWorkLog.isEmpty()) {
             Text(if (arabic) "لا توجد أعمال مسندة إلى عمال هذا الموقع بعد." else "No work tasks are assigned to workers at this site yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)

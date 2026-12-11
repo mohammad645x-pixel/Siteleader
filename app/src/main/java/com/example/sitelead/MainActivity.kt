@@ -76,6 +76,13 @@ private fun FieldApp(repository: SiteleaderRepository) {
     var dark by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val today = remember { LocalDate.now().toEpochDay() }
+    var contextReady by remember { mutableStateOf(false) }
+    var contextRestoreError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(repository) {
+        runCatching { repository.restoreAppState() }
+            .onSuccess { contextReady = true }
+            .onFailure { contextRestoreError = it.message ?: "Could not restore saved project context." }
+    }
 
     val stats by repository.observeDashboard(today).collectAsState(initial = DashboardStats())
     val sites by repository.observeSites().collectAsState(initial = emptyList())
@@ -107,14 +114,42 @@ private fun FieldApp(repository: SiteleaderRepository) {
 
     val activeSiteName = sites.firstOrNull { it.id == activeSiteId }?.name
     val activeApartmentLabel = activeApartment?.unitNumber
+    val activeFloorLabel = floors.firstOrNull { it.id == activeFloorId }?.displayName
     val activeParentLabel = when (activeParentType) {
         "TOWER" -> towers.firstOrNull { it.id == activeParentId }?.let { "${it.name} • ${it.code}" }
         "SERVICE_AREA" -> serviceAreas.firstOrNull { it.id == activeParentId }?.let { "${it.name} • ${it.code}" }
         else -> null
     }
+    val activeContextLabel = listOfNotNull(activeSiteName, activeParentLabel, activeFloorLabel, activeApartmentLabel?.let { if (arabic) "الشقة $it" else "Apartment $it" }).joinToString(" / ")
 
-    fun saveState(change: (AppStateEntity) -> AppStateEntity) {
-        scope.launch { repository.saveAppState(change(appState ?: AppStateEntity())) }
+    fun saveState(change: (AppStateEntity) -> AppStateEntity, onSaved: () -> Unit = {}) {
+        scope.launch {
+            runCatching { repository.updateAppState(change) }
+                .onSuccess { onSaved() }
+                .onFailure { operationMessage = if (arabic) "تعذر حفظ سياق الموقع المحدد." else "Could not save the selected project context." }
+        }
+    }
+
+    if (!contextReady) {
+        SiteLeadTheme(darkTheme = dark) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    if (contextRestoreError == null) CircularProgressIndicator()
+                    Text(
+                        contextRestoreError ?: if (arabic) "جارٍ استعادة سياق المشروع المحفوظ..." else "Restoring saved project context...",
+                        modifier = Modifier.padding(20.dp),
+                        color = if (contextRestoreError == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                    )
+                    if (contextRestoreError != null) {
+                        TextButton(onClick = {
+                            contextRestoreError = null
+                            scope.launch { runCatching { repository.restoreAppState() }.onSuccess { contextReady = true }.onFailure { contextRestoreError = it.message } }
+                        }) { Text(if (arabic) "إعادة المحاولة" else "Retry") }
+                    }
+                }
+            }
+        }
+        return
     }
 
     CompositionLocalProvider(
@@ -170,6 +205,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
                             DashboardScreen(
                                 stats = stats,
                                 activeSiteName = activeSiteName,
+                                activeContextLabel = activeContextLabel,
                                 towers = towers,
                                 activeApartmentLabel = activeApartmentLabel,
                                 tasks = tasks,
@@ -189,8 +225,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                 activeSiteId = activeSiteId,
                                 arabic = arabic,
                                 onSelect = { site ->
-                                    saveState { it.copy(activeSiteId = site.id, activeParentId = null, activeParentType = null, activeFloorId = null, activeApartmentId = null) }
-                                    navigate(Screen.TOWERS)
+                                    saveState({ it.copy(activeSiteId = site.id, activeParentId = null, activeParentType = null, activeFloorId = null, activeApartmentId = null) }) { navigate(Screen.TOWERS) }
                                 },
                                 onAdd = { name, code ->
                                     scope.launch {
@@ -210,12 +245,10 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                 activeParentId = activeParentId,
                                 arabic = arabic,
                                 onSelectTower = { tower ->
-                                    saveState { it.copy(activeParentId = tower.id, activeParentType = "TOWER", activeFloorId = null, activeApartmentId = null) }
-                                    navigate(Screen.FLOORS)
+                                    saveState({ it.copy(activeParentId = tower.id, activeParentType = "TOWER", activeFloorId = null, activeApartmentId = null) }) { navigate(Screen.FLOORS) }
                                 },
                                 onSelectServiceArea = { area ->
-                                    saveState { it.copy(activeParentId = area.id, activeParentType = "SERVICE_AREA", activeFloorId = null, activeApartmentId = null) }
-                                    navigate(Screen.FLOORS)
+                                    saveState({ it.copy(activeParentId = area.id, activeParentType = "SERVICE_AREA", activeFloorId = null, activeApartmentId = null) }) { navigate(Screen.FLOORS) }
                                 },
                                 onAddTower = { name, code ->
                                     if (activeSiteId != null) scope.launch {
@@ -243,8 +276,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                 activeFloorId = activeFloorId,
                                 arabic = arabic,
                                 onSelect = { floor ->
-                                    saveState { it.copy(activeFloorId = floor.id, activeApartmentId = null) }
-                                    navigate(Screen.APARTMENTS)
+                                    saveState({ it.copy(activeFloorId = floor.id, activeApartmentId = null) }) { navigate(Screen.APARTMENTS) }
                                 },
                                 onAdd = { code, displayName ->
                                     if (activeParentId != null) scope.launch {
@@ -271,8 +303,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                 activeApartmentId = activeApartmentId,
                                 arabic = arabic,
                                 onSelect = { apartment ->
-                                    saveState { it.copy(activeApartmentId = apartment.id) }
-                                    navigate(Screen.HVAC)
+                                    saveState({ it.copy(activeApartmentId = apartment.id) }) { navigate(Screen.HVAC) }
                                 },
                                 onAdd = { number ->
                                     if (activeFloorId != null) scope.launch {
@@ -319,6 +350,20 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                 tasks = tasks,
                                 workerWorkLog = workerWorkLog,
                                 siteSelected = activeSiteId != null,
+                                onAssignTask = { task, workerId ->
+                                    if (activeSiteId != null) scope.launch {
+                                        runCatching { repository.assignTaskToWorker(task.id, workerId, activeSiteId) }
+                                            .onSuccess { operationMessage = if (arabic) "تم إسناد المهمة للعامل" else "Task assigned to worker" }
+                                            .onFailure { operationMessage = if (arabic) "تعذر إسناد المهمة: ${it.message}" else "Task assignment failed: ${it.message}" }
+                                    }
+                                },
+                                onUnassignTask = { task ->
+                                    if (activeSiteId != null) scope.launch {
+                                        runCatching { repository.unassignTask(task.id, activeSiteId) }
+                                            .onSuccess { operationMessage = if (arabic) "تم إلغاء إسناد المهمة" else "Task unassigned" }
+                                            .onFailure { operationMessage = if (arabic) "تعذر إلغاء الإسناد: ${it.message}" else "Could not remove task assignment: ${it.message}" }
+                                    }
+                                },
                                 onAddWorker = { name, code ->
                                     if (activeSiteId != null) scope.launch {
                                         runCatching { repository.addWorker(WorkerEntity(uid(), activeSiteId, code.trim().uppercase(), name.trim())) }
@@ -365,6 +410,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
 private fun DashboardScreen(
     stats: DashboardStats,
     activeSiteName: String?,
+    activeContextLabel: String,
     towers: List<TowerEntity>,
     activeApartmentLabel: String?,
     tasks: List<HvacWorkTaskEntity>,
@@ -416,6 +462,11 @@ private fun DashboardScreen(
                         if (arabic) "${towers.size} أبراج متاحة" else "${towers.size} towers available",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        activeContextLabel.ifBlank { if (arabic) "لم يكتمل تحديد الشقة بعد" else "Site / apartment context not fully selected" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
                 Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)

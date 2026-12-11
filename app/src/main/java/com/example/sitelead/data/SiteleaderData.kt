@@ -1,6 +1,7 @@
 package com.example.sitelead.data
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.*
+import androidx.room.withTransaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.sitelead.dashboard.DashboardStats
@@ -59,9 +60,10 @@ data class WorkerWorkLogRow(
  val taskTitle:String,val taskStatus:String,val apartmentNumber:String,val scheduledDate:Long
 )
 
-@Dao interface SiteDao { @Query("SELECT * FROM sites ORDER BY name") fun all():Flow<List<SiteEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:SiteEntity) }
+@Dao interface SiteDao { @Query("SELECT * FROM sites ORDER BY name") fun all():Flow<List<SiteEntity>>; @Query("SELECT * FROM sites WHERE id=:id") suspend fun byId(id:String):SiteEntity?; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:SiteEntity) }
 @Dao interface TowerDao {
  @Query("SELECT * FROM towers WHERE siteId=:id ORDER BY name") fun forSite(id:String):Flow<List<TowerEntity>>
+ @Query("SELECT * FROM towers WHERE id=:id") suspend fun byId(id:String):TowerEntity?
  @Query("""SELECT t.id AS id,t.name AS name,t.code AS code,
   (SELECT COUNT(*) FROM floors f WHERE f.towerId=t.id) AS floorCount,
   (SELECT COUNT(*) FROM apartments a INNER JOIN floors f ON f.id=a.floorId WHERE f.towerId=t.id) AS apartmentCount,
@@ -72,9 +74,9 @@ data class WorkerWorkLogRow(
  fun summaries(siteId:String):Flow<List<TowerSummaryRow>>
  @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:TowerEntity)
 }
-@Dao interface ServiceAreaDao { @Query("SELECT * FROM service_areas WHERE siteId=:id ORDER BY name") fun forSite(id:String):Flow<List<ServiceAreaEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:ServiceAreaEntity) }
-@Dao interface FloorDao { @Query("SELECT * FROM floors WHERE towerId=:id OR serviceAreaId=:id ORDER BY floorCode") fun forParent(id:String):Flow<List<FloorEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:FloorEntity) }
-@Dao interface ApartmentDao { @Query("SELECT * FROM apartments WHERE floorId=:id ORDER BY unitNumber") fun forFloor(id:String):Flow<List<ApartmentEntity>>; @Query("SELECT * FROM apartments WHERE id=:id") fun byId(id:String):Flow<ApartmentEntity?>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:ApartmentEntity) }
+@Dao interface ServiceAreaDao { @Query("SELECT * FROM service_areas WHERE siteId=:id ORDER BY name") fun forSite(id:String):Flow<List<ServiceAreaEntity>>; @Query("SELECT * FROM service_areas WHERE id=:id") suspend fun byId(id:String):ServiceAreaEntity?; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:ServiceAreaEntity) }
+@Dao interface FloorDao { @Query("SELECT * FROM floors WHERE towerId=:id OR serviceAreaId=:id ORDER BY floorCode") fun forParent(id:String):Flow<List<FloorEntity>>; @Query("SELECT * FROM floors WHERE id=:id") suspend fun byId(id:String):FloorEntity?; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:FloorEntity) }
+@Dao interface ApartmentDao { @Query("SELECT * FROM apartments WHERE floorId=:id ORDER BY unitNumber") fun forFloor(id:String):Flow<List<ApartmentEntity>>; @Query("SELECT * FROM apartments WHERE id=:id") fun byId(id:String):Flow<ApartmentEntity?>; @Query("SELECT * FROM apartments WHERE id=:id") suspend fun getById(id:String):ApartmentEntity?; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:ApartmentEntity) }
 @Dao interface WorkerDao {
  @Query("SELECT * FROM workers WHERE siteId=:id ORDER BY fullName") fun forSite(id:String):Flow<List<WorkerEntity>>
  @Query("""SELECT task.id AS taskId,worker.id AS workerId,worker.fullName AS workerName,
@@ -93,6 +95,8 @@ data class WorkerWorkLogRow(
  @Query("SELECT * FROM hvac_work_tasks WHERE apartmentId=:id ORDER BY scheduledDate,taskCode") fun forApartment(id:String):Flow<List<HvacWorkTaskEntity>>
  @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:HvacWorkTaskEntity)
  @Query("UPDATE hvac_work_tasks SET status=:status,completedAt=:completedAt WHERE id=:id") suspend fun updateStatus(id:String,status:String,completedAt:Long?)
+ @Query("""UPDATE hvac_work_tasks SET assignedWorkerId=:workerId WHERE id=:taskId AND EXISTS (SELECT 1 FROM apartments a INNER JOIN floors f ON f.id=a.floorId LEFT JOIN towers t ON t.id=f.towerId LEFT JOIN service_areas sa ON sa.id=f.serviceAreaId WHERE a.id=hvac_work_tasks.apartmentId AND (t.siteId=:siteId OR sa.siteId=:siteId)) AND EXISTS (SELECT 1 FROM workers w WHERE w.id=:workerId AND w.siteId=:siteId)""") suspend fun assignToWorker(taskId:String,workerId:String,siteId:String):Int
+ @Query("""UPDATE hvac_work_tasks SET assignedWorkerId=NULL WHERE id=:taskId AND EXISTS (SELECT 1 FROM apartments a INNER JOIN floors f ON f.id=a.floorId LEFT JOIN towers t ON t.id=f.towerId LEFT JOIN service_areas sa ON sa.id=f.serviceAreaId WHERE a.id=hvac_work_tasks.apartmentId AND (t.siteId=:siteId OR sa.siteId=:siteId))""") suspend fun unassignFromWorker(taskId:String,siteId:String):Int
 }
 @Dao interface AttendanceDao { @Query("SELECT * FROM attendance_records WHERE siteId=:site AND workDate=:date ORDER BY workerId") fun forDay(site:String,date:Long):Flow<List<AttendanceRecordEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:AttendanceRecordEntity); @Query("UPDATE attendance_records SET status=:status WHERE workerId=:workerId AND workDate=:date") suspend fun updateStatus(workerId:String,date:Long,status:String) }
 @Dao interface AppStateDao { @Query("SELECT * FROM app_state WHERE id=1") fun observe():Flow<AppStateEntity?>; @Query("SELECT * FROM app_state WHERE id=1") suspend fun get():AppStateEntity?; @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun save(v:AppStateEntity) }
@@ -119,7 +123,9 @@ interface SiteleaderRepository{
  fun observeFloors(parent:String):Flow<List<FloorEntity>>; fun observeApartments(floor:String):Flow<List<ApartmentEntity>>
  fun observeWorkers(site:String):Flow<List<WorkerEntity>>; fun observeAttendance(site:String,date:Long):Flow<List<AttendanceRecordEntity>>; fun observeApartment(id:String):Flow<ApartmentEntity?>
  fun observeTasks(apartment:String):Flow<List<HvacWorkTaskEntity>>; fun observeAppState():Flow<AppStateEntity?>
- suspend fun saveAppState(v:AppStateEntity); suspend fun addSite(v:SiteEntity); suspend fun addTower(v:TowerEntity)
+ suspend fun saveAppState(v:AppStateEntity); suspend fun updateAppState(change:(AppStateEntity)->AppStateEntity):AppStateEntity; suspend fun restoreAppState():AppStateEntity
+ suspend fun assignTaskToWorker(taskId:String,workerId:String,siteId:String); suspend fun unassignTask(taskId:String,siteId:String)
+ suspend fun addSite(v:SiteEntity); suspend fun addTower(v:TowerEntity)
  suspend fun addServiceArea(v:ServiceAreaEntity); suspend fun addFloor(v:FloorEntity); suspend fun addApartment(v:ApartmentEntity)
  suspend fun addWorker(v:WorkerEntity); suspend fun addTask(v:HvacWorkTaskEntity); suspend fun updateTaskStatus(id:String,status:String)
  suspend fun addAttendance(v:AttendanceRecordEntity):AttendanceInsertResult; suspend fun updateAttendanceStatus(workerId:String,date:Long,status:String)
@@ -131,6 +137,47 @@ class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository{
  override fun observeWorkers(site:String)=db.worker().forSite(site); override fun observeAttendance(site:String,date:Long)=db.attendance().forDay(site,date); override fun observeApartment(id:String)=db.apartment().byId(id)
  override fun observeTasks(apartment:String)=db.task().forApartment(apartment); override fun observeAppState()=db.appState().observe()
  override suspend fun saveAppState(v:AppStateEntity)=db.appState().save(v)
+ override suspend fun updateAppState(change:(AppStateEntity)->AppStateEntity):AppStateEntity = db.withTransaction {
+  val latest=db.appState().get() ?: AppStateEntity()
+  val validated=validateAppState(change(latest))
+  db.appState().save(validated)
+  validated
+ }
+ override suspend fun restoreAppState():AppStateEntity = db.withTransaction {
+  val latest=db.appState().get() ?: AppStateEntity()
+  val validated=validateAppState(latest)
+  db.appState().save(validated)
+  validated
+ }
+ private suspend fun validateAppState(state:AppStateEntity):AppStateEntity {
+  val siteId=state.activeSiteId ?: return AppStateEntity()
+  if(db.site().byId(siteId)==null) return AppStateEntity()
+  val parentId=state.activeParentId
+  val parentValid=when(state.activeParentType) {
+   "TOWER" -> parentId!=null && db.tower().byId(parentId)?.siteId==siteId
+   "SERVICE_AREA" -> parentId!=null && db.serviceArea().byId(parentId)?.siteId==siteId
+   else -> parentId==null && state.activeParentType==null
+  }
+  if(!parentValid) return state.copy(activeParentId=null,activeParentType=null,activeFloorId=null,activeApartmentId=null)
+  val floorId=state.activeFloorId
+  if(floorId==null) return state.copy(activeApartmentId=null)
+  val floor=db.floor().byId(floorId)
+  val floorValid=floor!=null && when(state.activeParentType) {
+   "TOWER" -> floor.towerId==parentId && floor.serviceAreaId==null
+   "SERVICE_AREA" -> floor.serviceAreaId==parentId && floor.towerId==null
+   else -> false
+  }
+  if(!floorValid) return state.copy(activeFloorId=null,activeApartmentId=null)
+  val apartmentId=state.activeApartmentId
+  if(apartmentId!=null && db.apartment().getById(apartmentId)?.floorId!=floorId) return state.copy(activeApartmentId=null)
+  return state
+ }
+ override suspend fun assignTaskToWorker(taskId:String,workerId:String,siteId:String) {
+  require(db.task().assignToWorker(taskId,workerId,siteId)==1) { "Task and worker must both belong to the active site." }
+ }
+ override suspend fun unassignTask(taskId:String,siteId:String) {
+  require(db.task().unassignFromWorker(taskId,siteId)==1) { "Task does not belong to the active site." }
+ }
  override suspend fun addSite(v:SiteEntity)=db.site().insert(v); override suspend fun addTower(v:TowerEntity)=db.tower().insert(v)
  override suspend fun addServiceArea(v:ServiceAreaEntity)=db.serviceArea().insert(v)
  override suspend fun addFloor(v:FloorEntity){require((v.towerId==null) xor (v.serviceAreaId==null)){"A floor must belong to exactly one tower or service area."};db.floor().insert(v)}
