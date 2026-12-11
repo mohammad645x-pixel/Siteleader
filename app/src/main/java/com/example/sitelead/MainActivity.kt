@@ -73,6 +73,10 @@ private fun FieldApp(repository: SiteleaderRepository) {
     val activeParentType = appState?.activeParentType
     val activeFloorId = appState?.activeFloorId
     val activeApartmentId = appState?.activeApartmentId
+    val activeApartment by (if (activeApartmentId == null) flowOf(null) else repository.observeApartment(activeApartmentId)).collectAsState(initial = null)
+    val workers by (if (activeSiteId == null) flowOf(emptyList<WorkerEntity>()) else repository.observeWorkers(activeSiteId)).collectAsState(initial = emptyList())
+    val attendance by (if (activeSiteId == null) flowOf(emptyList<AttendanceRecordEntity>()) else repository.observeAttendance(activeSiteId, today)).collectAsState(initial = emptyList())
+    var operationMessage by remember { mutableStateOf<String?>(null) }
 
     val towers by (if (activeSiteId == null) flowOf(emptyList<TowerEntity>())
         else repository.observeTowers(activeSiteId)).collectAsState(initial = emptyList())
@@ -86,7 +90,12 @@ private fun FieldApp(repository: SiteleaderRepository) {
         else repository.observeTasks(activeApartmentId)).collectAsState(initial = emptyList())
 
     val activeSiteName = sites.firstOrNull { it.id == activeSiteId }?.name
-    val activeApartmentLabel = apartments.firstOrNull { it.id == activeApartmentId }?.unitNumber
+    val activeApartmentLabel = activeApartment?.unitNumber
+    val activeParentLabel = when (activeParentType) {
+        "TOWER" -> towers.firstOrNull { it.id == activeParentId }?.let { "${it.name} • ${it.code}" }
+        "SERVICE_AREA" -> serviceAreas.firstOrNull { it.id == activeParentId }?.let { "${it.name} • ${it.code}" }
+        else -> null
+    }
 
     fun saveState(change: (AppStateEntity) -> AppStateEntity) {
         scope.launch { repository.saveAppState(change(appState ?: AppStateEntity())) }
@@ -259,7 +268,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
 
                         Screen.FLOORS -> {
                             item {
-                                ContextLine(if (arabic) "العنصر المحدد" else "Selected parent", activeParentId ?: "—")
+                                ContextLine(if (arabic) "البرج / منطقة الخدمات المحددة" else "Selected parent", activeParentLabel ?: if (activeParentId == null) "—" else if (arabic) "جارٍ تحميل الاسم..." else "Loading name…")
                                 SectionHeading(if (arabic) "الطوابق" else "Floors")
                             }
                             items(floors, key = { it.id }) { floor ->
@@ -352,7 +361,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
                             item {
                                 ContextLine(
                                     if (arabic) "الشقة النشطة" else "Active apartment",
-                                    activeApartmentLabel ?: "—"
+                                    activeApartmentLabel ?: if (activeApartmentId == null) "—" else if (arabic) "جارٍ تحميل الشقة..." else "Loading apartment…"
                                 )
                                 SectionHeading(if (arabic) "أعمال HVAC" else "HVAC works")
                                 QuickChips(listOf("FCU", "Chilled Water Piping", "Valve Package", "Testing")) { title ->
@@ -398,21 +407,41 @@ private fun FieldApp(repository: SiteleaderRepository) {
                         }
 
                         Screen.ATTENDANCE -> item {
-                            InfoPanel(
-                                "Attendance",
-                                "Attendance capture is not part of this UI batch. No sample attendance is displayed or saved."
+                            AttendanceScreen(
+                                workers = workers,
+                                attendance = attendance,
+                                arabic = arabic,
+                                feedback = operationMessage,
+                                onAddWorker = { name, code ->
+                                    if (activeSiteId != null) scope.launch {
+                                        runCatching { repository.addWorker(WorkerEntity(uid(), activeSiteId, code.trim().uppercase(), name.trim())) }
+                                            .onSuccess { operationMessage = if (arabic) "تم حفظ العامل" else "Worker saved" }
+                                            .onFailure { operationMessage = if (arabic) "تعذر الحفظ: ${it.message ?: "خطأ غير معروف"}" else "Save failed: ${it.message ?: "Unknown error"}" }
+                                    }
+                                },
+                                onMark = { worker, status ->
+                                    if (activeSiteId != null) scope.launch {
+                                        runCatching {
+                                            if (attendance.any { it.workerId == worker.id }) repository.updateAttendanceStatus(worker.id, today, status)
+                                            else repository.addAttendance(AttendanceRecordEntity(uid(), worker.id, activeSiteId, today, status))
+                                        }.onSuccess { operationMessage = if (arabic) "تم تحديث الحضور" else "Attendance updated" }
+                                            .onFailure { operationMessage = if (arabic) "تعذر تحديث الحضور" else "Attendance update failed" }
+                                    }
+                                }
                             )
                         }
                         Screen.REPORTS -> item {
-                            InfoPanel(
-                                "Daily report",
-                                "Reporting will be connected to persisted attendance and work records in a later phase."
-                            )
+                            DailyReportScreen(workers, attendance, tasks, arabic)
                         }
                         Screen.IMPORT -> item {
-                            InfoPanel(
-                                "Excel import",
-                                "Workbook import remains gated until validation and safe update rules are implemented."
+                            ImportStatusScreen(
+                                siteName = activeSiteName,
+                                siteCount = sites.size,
+                                towerCount = towers.size,
+                                serviceAreaCount = serviceAreas.size,
+                                floorCount = floors.size,
+                                apartmentCount = apartments.size,
+                                arabic = arabic
                             )
                         }
                     }
