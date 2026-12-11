@@ -100,8 +100,6 @@ data class WorkerWorkLogRow(
  @Query("SELECT COUNT(*) FROM task_worker_assignments assignment INNER JOIN hvac_work_tasks task ON task.id=assignment.taskId WHERE assignment.workerId=:workerId AND task.status IN ('PENDING','IN_PROGRESS','ON_HOLD')") suspend fun unfinishedAssignmentCount(workerId:String):Int
  @Query("""DELETE FROM task_worker_assignments WHERE taskId=:taskId AND workerId=:workerId AND EXISTS(SELECT 1 FROM hvac_work_tasks task INNER JOIN apartments apartment ON apartment.id=task.apartmentId INNER JOIN floors floor ON floor.id=apartment.floorId LEFT JOIN towers tower ON tower.id=floor.towerId LEFT JOIN service_areas area ON area.id=floor.serviceAreaId WHERE task.id=:taskId AND (tower.siteId=:siteId OR area.siteId=:siteId))""")
  suspend fun remove(taskId:String,workerId:String,siteId:String):Int
- @Query("""DELETE FROM task_worker_assignments WHERE taskId=:taskId AND EXISTS(SELECT 1 FROM hvac_work_tasks task INNER JOIN apartments apartment ON apartment.id=task.apartmentId INNER JOIN floors floor ON floor.id=apartment.floorId LEFT JOIN towers tower ON tower.id=floor.towerId LEFT JOIN service_areas area ON area.id=floor.serviceAreaId WHERE task.id=:taskId AND (tower.siteId=:siteId OR area.siteId=:siteId))""")
- suspend fun removeAllForTask(taskId:String,siteId:String):Int
 }
 @Dao interface TaskDao {
  @Query("SELECT * FROM hvac_work_tasks WHERE apartmentId=:id ORDER BY scheduledDate,taskCode") fun forApartment(id:String):Flow<List<HvacWorkTaskEntity>>
@@ -165,7 +163,7 @@ interface SiteleaderRepository{
  fun observeWorkers(site:String):Flow<List<WorkerEntity>>; fun observeAttendance(site:String,date:Long):Flow<List<AttendanceRecordEntity>>; fun observeApartment(id:String):Flow<ApartmentEntity?>
  fun observeTasks(apartment:String):Flow<List<HvacWorkTaskEntity>>; fun observeAppState():Flow<AppStateEntity?>
  suspend fun saveAppState(v:AppStateEntity); suspend fun updateAppState(change:(AppStateEntity)->AppStateEntity):AppStateEntity; suspend fun restoreAppState():AppStateEntity
- fun observeTaskAssignments(taskId:String):Flow<List<TaskWorkerAssignmentEntity>>; suspend fun assignTaskToWorker(taskId:String,workerId:String,siteId:String); suspend fun unassignTask(taskId:String,workerId:String,siteId:String); suspend fun unassignTask(taskId:String,siteId:String)
+ fun observeTaskAssignments(taskId:String):Flow<List<TaskWorkerAssignmentEntity>>; suspend fun assignTaskToWorker(taskId:String,workerId:String,siteId:String); suspend fun unassignTask(taskId:String,workerId:String,siteId:String)
  suspend fun addSite(v:SiteEntity); suspend fun addTower(v:TowerEntity)
  suspend fun addServiceArea(v:ServiceAreaEntity); suspend fun addFloor(v:FloorEntity); suspend fun addApartment(v:ApartmentEntity)
  suspend fun addWorker(v:WorkerEntity); suspend fun addTask(v:HvacWorkTaskEntity); suspend fun updateTaskStatus(id:String,status:String)
@@ -226,11 +224,6 @@ class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository{
  }
  override suspend fun unassignTask(taskId:String,workerId:String,siteId:String) {
   require(db.taskAssignments().remove(taskId,workerId,siteId)==1) { "Worker assignment was not found in the active site." }
- }
- override suspend fun unassignTask(taskId:String,siteId:String) {
-  require(db.task().siteIdForTask(taskId)==siteId) { "Task does not belong to the active site." }
-  db.taskAssignments().removeAllForTask(taskId,siteId)
-  Unit
  }
  override suspend fun addSite(v:SiteEntity)=db.site().insert(v); override suspend fun addTower(v:TowerEntity)=db.tower().insert(v)
  override suspend fun addServiceArea(v:ServiceAreaEntity)=db.serviceArea().insert(v)
