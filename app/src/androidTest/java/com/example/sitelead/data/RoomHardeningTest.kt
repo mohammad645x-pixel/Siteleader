@@ -110,7 +110,7 @@ class RoomHardeningTest{
 
   val apartmentTasks=db.task().forApartment("a").first()
   val apartmentProgress=TaskProgress.from(apartmentTasks)
-  val tower=db.tower().summaries("s").first().single()
+  val tower=db.tower().summaries("s").first().first { it.id=="t" }
   assertEquals(1,apartmentProgress.completed);assertEquals(4,apartmentProgress.total)
   assertEquals(apartmentProgress.completed,tower.completedTaskCount)
   assertEquals(apartmentProgress.total,tower.taskCount)
