@@ -96,6 +96,10 @@ class RoomHardeningTest{
   db.floor().insert(FloorEntity("f","t",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("a","f","101"))
   db.tower().insert(TowerEntity("t2","s","Tower Two","T2"));db.floor().insert(FloorEntity("f2","t2",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("a2","f2","102"))
   db.site().insert(SiteEntity("other","Other Site","O"));db.tower().insert(TowerEntity("to","other","Other Tower","TO"));db.floor().insert(FloorEntity("fo","to",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("ao","fo","901"))
+  db.worker().insert(WorkerEntity("present-s","s","P1","Present in Site"))
+  db.worker().insert(WorkerEntity("present-other","other","P2","Present in Other Site"))
+  db.attendance().insert(AttendanceRecordEntity("att-s","present-s","s",20_001L,AttendanceStatus.PRESENT))
+  db.attendance().insert(AttendanceRecordEntity("att-other","present-other","other",20_001L,AttendanceStatus.PRESENT))
   repeat(4){index->
    db.task().insert(HvacWorkTaskEntity(
     id="task-$index",apartmentId="a",title="Task $index",taskCode="TASK_$index",
@@ -119,6 +123,8 @@ class RoomHardeningTest{
   val anotherDay=db.dashboard().stats("s",20_001L).first()
   assertEquals(0,anotherDay.completedTasksToday);assertEquals(0,anotherDay.totalTasksToday)
   assertEquals(6,anotherDay.totalTaskCount);assertEquals(2,anotherDay.completedTaskCount)
+  assertEquals(2,anotherDay.towerCount);assertEquals(2,anotherDay.apartmentCount)
+  assertEquals(1,anotherDay.workersPresentToday)
  }
 
  @Test fun savedProjectContextIsRestoredAndValidatedAgainstRoomHierarchy()=runBlocking{
