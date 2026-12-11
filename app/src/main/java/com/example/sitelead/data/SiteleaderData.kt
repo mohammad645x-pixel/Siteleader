@@ -221,6 +221,7 @@ class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository{
   require(record!=null && record.status in setOf(AttendanceStatus.PRESENT,AttendanceStatus.LATE)) { "Worker must have Present or Late attendance recorded for today before assignment." }
   require(!db.taskAssignments().hasOtherUnfinishedTask(workerId,taskId)) { "Worker is already assigned to another unfinished task." }
   db.taskAssignments().insert(TaskWorkerAssignmentEntity(taskId,workerId))
+  Unit
  }
  override suspend fun unassignTask(taskId:String,workerId:String,siteId:String) {
   require(db.taskAssignments().remove(taskId,workerId,siteId)==1) { "Worker assignment was not found in the active site." }
@@ -228,6 +229,7 @@ class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository{
  override suspend fun unassignTask(taskId:String,siteId:String) {
   require(db.task().siteIdForTask(taskId)==siteId) { "Task does not belong to the active site." }
   db.taskAssignments().removeAllForTask(taskId,siteId)
+  Unit
  }
  override suspend fun addSite(v:SiteEntity)=db.site().insert(v); override suspend fun addTower(v:TowerEntity)=db.tower().insert(v)
  override suspend fun addServiceArea(v:ServiceAreaEntity)=db.serviceArea().insert(v)
