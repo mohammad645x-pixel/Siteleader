@@ -357,9 +357,9 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                             .onFailure { operationMessage = if (arabic) "تعذر إسناد المهمة: ${it.message}" else "Task assignment failed: ${it.message}" }
                                     }
                                 },
-                                onUnassignTask = { task ->
+                                onUnassignTask = { task, workerId ->
                                     if (activeSiteId != null) scope.launch {
-                                        runCatching { repository.unassignTask(task.id, activeSiteId) }
+                                        runCatching { repository.unassignTask(task.id, workerId, activeSiteId) }
                                             .onSuccess { operationMessage = if (arabic) "تم إلغاء إسناد المهمة" else "Task unassigned" }
                                             .onFailure { operationMessage = if (arabic) "تعذر إلغاء الإسناد: ${it.message}" else "Could not remove task assignment: ${it.message}" }
                                     }
