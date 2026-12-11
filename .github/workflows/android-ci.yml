@@ -79,9 +79,37 @@ jobs:
           EMULATOR_PID=$!
           cleanup_emulator() {
             echo "Cleaning up Room test emulator..."
-            adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
-            kill "$EMULATOR_PID" >/dev/null 2>&1 || true
-            wait "$EMULATOR_PID" 2>/dev/null || true
+            # Bound ADB shutdown so a stuck ADB command cannot block the EXIT trap.
+            timeout --signal=TERM --kill-after=2s 8s \
+              adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
+
+            # Ask the emulator process to exit gracefully.
+            if kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              kill -TERM "$EMULATOR_PID" >/dev/null 2>&1 || true
+            fi
+
+            # Give it up to 5 seconds to exit.
+            for attempt in 1 2 3 4 5; do
+              kill -0 "$EMULATOR_PID" 2>/dev/null || break
+              sleep 1
+            done
+
+            # Force termination if it is still alive.
+            if kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "::warning::Emulator did not stop after SIGTERM; sending SIGKILL."
+              kill -KILL "$EMULATOR_PID" >/dev/null 2>&1 || true
+            fi
+
+            # tail --pid is bounded; only call the parent shell's wait after
+            # the child has exited. Never wait indefinitely for a live child.
+            if timeout --signal=TERM --kill-after=1s 5s \
+              tail --pid="$EMULATOR_PID" -s 0.2 -q /dev/null; then
+              wait "$EMULATOR_PID" 2>/dev/null || true
+              echo "Emulator process exited and was reaped."
+            else
+              echo "::warning::Emulator process did not exit within the cleanup deadline; skipping wait."
+            fi
+            echo "Emulator cleanup finished."
           }
           trap cleanup_emulator EXIT
 
