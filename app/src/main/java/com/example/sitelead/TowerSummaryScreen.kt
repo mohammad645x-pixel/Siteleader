@@ -50,7 +50,7 @@ internal fun TowerSummaryScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     shape = RoundedCornerShape(16.dp)
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(tower.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -84,11 +84,11 @@ internal fun TowerSummaryScreen(
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = RoundedCornerShape(14.dp)
+            shape = SiteLeadCardShape
         ) {
             Text(
                 if (arabic) "الأرقام أعلاه محسوبة مباشرة من سجلات Room. تصدير Excel غير متاح حالياً؛ لا يتم إنشاء ملف أو الادعاء بتصديره." else "All figures above are calculated from live Room records. Excel export is not available yet; no file is generated or represented as exported.",
-                modifier = Modifier.padding(14.dp),
+                modifier = Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

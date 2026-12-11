@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.example.sitelead.dashboard.DashboardStats
 import com.example.sitelead.data.*
 import com.example.sitelead.ui.theme.SiteLeadColors
+import com.example.sitelead.ui.theme.SiteLeadCardShape
 import com.example.sitelead.ui.theme.SiteLeadNumberFont
 import com.example.sitelead.ui.theme.SiteLeadTheme
 import kotlinx.coroutines.flow.flowOf
@@ -39,7 +41,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val repository = (application as SiteleaderApplication).repository
-        setContent { FieldApp(repository) }
+        val uiPreferences = UiPreferences(applicationContext)
+        setContent { FieldApp(repository, uiPreferences) }
     }
 }
 
@@ -60,7 +63,7 @@ private fun uid() = UUID.randomUUID().toString()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FieldApp(repository: SiteleaderRepository) {
+private fun FieldApp(repository: SiteleaderRepository, uiPreferences: UiPreferences) {
     val backStack = remember { mutableStateListOf(Screen.DASHBOARD) }
     val screen = backStack.last()
     fun navigate(destination: Screen) {
@@ -72,8 +75,8 @@ private fun FieldApp(repository: SiteleaderRepository) {
     BackHandler(enabled = screen != Screen.DASHBOARD) {
         navigateBack()
     }
-    var arabic by remember { mutableStateOf(false) }
-    var dark by remember { mutableStateOf(false) }
+    var arabic by remember { mutableStateOf(uiPreferences.arabic) }
+    var dark by remember { mutableStateOf(uiPreferences.darkTheme) }
     val scope = rememberCoroutineScope()
     val today = remember { LocalDate.now().toEpochDay() }
     var contextReady by remember { mutableStateOf(false) }
@@ -169,7 +172,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
                         },
                         title = {
                             Column {
-                                Text("SiteLead", fontWeight = FontWeight.Bold)
+                                Text(if (screen == Screen.DASHBOARD) "SiteLead" else if (arabic) screen.ar else screen.en, fontWeight = FontWeight.Bold)
                                 Text(
                                     "Build #${BuildConfig.BUILD_NUMBER} • v${BuildConfig.VERSION_NAME}",
                                     fontSize = 11.sp,
@@ -178,10 +181,18 @@ private fun FieldApp(repository: SiteleaderRepository) {
                             }
                         },
                         actions = {
-                            TextButton(onClick = { arabic = !arabic }) {
+                            TextButton(onClick = {
+                                val nextArabic = !arabic
+                                arabic = nextArabic
+                                uiPreferences.arabic = nextArabic
+                            }) {
                                 Text(if (arabic) "EN" else "عربي")
                             }
-                            IconButton(onClick = { dark = !dark }) {
+                            IconButton(onClick = {
+                                val nextDark = !dark
+                                dark = nextDark
+                                uiPreferences.darkTheme = nextDark
+                            }) {
                                 Icon(
                                     if (dark) Icons.Default.LightMode else Icons.Default.DarkMode,
                                     contentDescription = if (dark) "Light theme" else "Dark theme"
@@ -443,7 +454,7 @@ private fun DashboardScreen(
 
         Card(
             modifier = Modifier.fillMaxWidth().clickable { onOpen(Screen.SITE) },
-            shape = RoundedCornerShape(16.dp),
+            shape = SiteLeadCardShape,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
@@ -478,16 +489,16 @@ private fun DashboardScreen(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             }
         }
 
         SectionHeading(if (arabic) "مؤشرات المشروع" else "Project Summary")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricCard(if (arabic) "الأبراج" else "Towers", stats.towerCount.toString(), Icons.Default.Business, Modifier.weight(1f))
             MetricCard(if (arabic) "الشقق" else "Apartments", stats.apartmentCount.toString(), Icons.Default.Apartment, Modifier.weight(1f))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricCard(if (arabic) "حضور اليوم" else "Present Today", stats.workersPresentToday.toString(), Icons.Default.Groups, Modifier.weight(1f))
             MetricCard(
                 if (arabic) "مهام المشروع" else "Project Tasks",
@@ -503,7 +514,7 @@ private fun DashboardScreen(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (arabic) "إنجاز الموقع بالكامل" else "Active Site Project Progress", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     Text("${stats.progressPercent}%", style = MaterialTheme.typography.titleLarge.copy(fontFamily = SiteLeadNumberFont), color = MaterialTheme.colorScheme.primary)
@@ -529,7 +540,7 @@ private fun DashboardScreen(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         if (arabic) "إنجاز الشقة المحددة" else "Selected Apartment Progress",
@@ -562,7 +573,7 @@ private fun DashboardScreen(
         }
 
         SectionHeading(if (arabic) "إجراءات سريعة" else "Quick Actions")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DashboardActionCard(
                 if (arabic) "المواقع" else "Sites",
                 Icons.Default.Business,
@@ -574,7 +585,7 @@ private fun DashboardScreen(
                 Modifier.weight(1f)
             ) { onOpen(Screen.TOWERS) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DashboardActionCard(
                 if (arabic) "الطوابق" else "Floors",
                 Icons.Default.Layers,
@@ -588,7 +599,7 @@ private fun DashboardScreen(
         }
 
         SectionHeading(if (arabic) "إدارة الموقع" else "Site Operations")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DashboardActionCard(
                 if (arabic) "الحضور وسجل العمل" else "Attendance & Work Log",
                 Icons.Default.Groups,
@@ -600,7 +611,7 @@ private fun DashboardScreen(
                 Modifier.weight(1f)
             ) { onOpen(Screen.REPORTS) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DashboardActionCard(
                 if (arabic) "حالة Excel" else "Excel Status",
                 Icons.Default.Layers,
@@ -659,7 +670,7 @@ private fun MetricCard(label: String, value: String, icon: ImageVector, modifier
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(14.dp),
+            Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -682,7 +693,7 @@ private fun DashboardActionCard(label: String, icon: ImageVector, modifier: Modi
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(14.dp),
+            Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.Start
         ) {
@@ -791,9 +802,9 @@ private fun EntryCard(
 internal fun TaskRow(task: HvacWorkTaskEntity, arabic: Boolean = false, onAdvance: () -> Unit) {
     val (label, tint, container) = when (task.status) {
         HvacTaskStatus.PENDING -> Triple(if (arabic) "لم يبدأ" else "Not Started", MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
-        HvacTaskStatus.IN_PROGRESS -> Triple(if (arabic) "قيد التنفيذ" else "Active", MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primaryContainer)
+        HvacTaskStatus.IN_PROGRESS -> Triple(if (arabic) "قيد التنفيذ" else "In Progress", MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primaryContainer)
         HvacTaskStatus.ON_HOLD -> Triple(if (arabic) "متوقف" else "On Hold", MaterialTheme.colorScheme.onTertiaryContainer, MaterialTheme.colorScheme.tertiaryContainer)
-        HvacTaskStatus.COMPLETED -> Triple(if (arabic) "مكتمل" else "Done", MaterialTheme.colorScheme.onSecondaryContainer, MaterialTheme.colorScheme.secondaryContainer)
+        HvacTaskStatus.COMPLETED -> Triple(if (arabic) "مكتمل" else "Completed", MaterialTheme.colorScheme.onSecondaryContainer, MaterialTheme.colorScheme.secondaryContainer)
         else -> Triple(task.status, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
     }
     Card(
@@ -805,12 +816,12 @@ internal fun TaskRow(task: HvacWorkTaskEntity, arabic: Boolean = false, onAdvanc
         Row(
             Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(task.title, style = MaterialTheme.typography.titleMedium)
                 Surface(color = container, shape = RoundedCornerShape(999.dp)) {
-                    Text(label, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = tint, style = MaterialTheme.typography.labelMedium)
+                    Text(label, Modifier.padding(horizontal = 12.dp, vertical = 5.dp), color = tint, style = MaterialTheme.typography.labelMedium)
                 }
             }
             Button(onClick = onAdvance, modifier = Modifier.heightIn(min = 48.dp)) {

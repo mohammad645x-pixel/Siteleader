@@ -11,6 +11,8 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.sitelead.R
 
 object SiteLeadColors {
@@ -18,7 +20,7 @@ object SiteLeadColors {
     val PrimaryContainer = Color(0xFF2563EB)
     val Secondary = Color(0xFF495C95)
     val Background = Color(0xFFF5F7FB)
-    val Surface = Color(0xFFFAF8FF)
+    val Surface = Color(0xFFFFFFFF)
     val SurfaceLowest = Color(0xFFFFFFFF)
     val SurfaceLow = Color(0xFFF3F3FE)
     val SurfaceContainer = Color(0xFFEDEDF9)
@@ -53,6 +55,15 @@ private val PlexArabic = FontFamily(
 )
 val SiteLeadNumberFont = FontFamily(Font(R.font.red_hat_mono_variable, FontWeight.Medium))
 
+val SiteLeadCardShape = RoundedCornerShape(16.dp)
+
+object SiteLeadSpacing {
+    val x1 = 4.dp
+    val x2 = 8.dp
+    val x3 = 12.dp
+    val x4 = 16.dp
+}
+
 private val SiteLeadTypography = Typography(
     displayLarge = TextStyle(fontFamily = Cairo, fontWeight = FontWeight.Bold, fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = (-0.25).sp),
     displayMedium = TextStyle(fontFamily = Cairo, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 36.sp),
@@ -75,22 +86,22 @@ private val SiteLeadTypography = Typography(
 fun SiteLeadTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
     val colors = if (darkTheme) {
         darkColorScheme(
-            primary = Color(0xFFB4C5FF),
-            onPrimary = Color(0xFF002A78),
+            primary = Color(0xFF9DBBFF),
+            onPrimary = Color(0xFF082B70),
             primaryContainer = Color(0xFF2563EB),
             onPrimaryContainer = Color(0xFFEEEFFF),
             secondary = Color(0xFFB4C5FF),
             onSecondary = Color(0xFF182D63),
             secondaryContainer = Color(0xFF33467E),
             onSecondaryContainer = Color(0xFFA4B6F5),
-            background = Color(0xFF11131B),
+            background = Color(0xFF10141E),
             onBackground = Color(0xFFE1E2ED),
-            surface = Color(0xFF11131B),
+            surface = Color(0xFF1A2130),
             onSurface = Color(0xFFE1E2ED),
-            surfaceVariant = Color(0xFF434655),
-            onSurfaceVariant = Color(0xFFC3C6D7),
-            outline = Color(0xFF8D90A0),
-            outlineVariant = Color(0xFF434655),
+            surfaceVariant = Color(0xFF303B50),
+            onSurfaceVariant = Color(0xFFC4CCDC),
+            outline = Color(0xFF8793A8),
+            outlineVariant = Color(0xFF3A465B),
             error = Color(0xFFFFB4AB),
             errorContainer = Color(0xFF93000A),
             onErrorContainer = Color(0xFFFFDAD6)
