@@ -375,7 +375,10 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                     if (activeSiteId != null) scope.launch {
                                         runCatching {
                                             if (attendance.any { it.workerId == worker.id }) repository.updateAttendanceStatus(worker.id, today, status)
-                                            else repository.addAttendance(AttendanceRecordEntity(uid(), worker.id, activeSiteId, today, status))
+                                            else {
+                                                repository.addAttendance(AttendanceRecordEntity(uid(), worker.id, activeSiteId, today, status))
+                                                0
+                                            }
                                         }.onSuccess { affectedAssignments ->
                                             operationMessage = if (affectedAssignments > 0) {
                                                 if (arabic) "تم تحديث الحضور، لكن العامل لديه $affectedAssignments مهام غير مكتملة مسندة إليه. لم تُحذف الإسنادات تلقائياً؛ راجعها قبل متابعة العمل."
