@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [main, "foundation/**"]
+    branches: [main, "foundation/**", "candidate/siteleader-room-v4-ci"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -131,7 +131,7 @@ jobs:
       - name: Generate and verify Room schema
         run: |
           gradle kspDebugKotlin --no-daemon
-          test -s app/schemas/com.example.sitelead.data.AppDatabase/3.json
+          test -s app/schemas/com.example.sitelead.data.AppDatabase/4.json
 
       - name: Assemble debug smoke-test APK
         run: gradle assembleDebug --no-daemon
