@@ -216,7 +216,7 @@ internal fun ImportStatusScreen(
     arabic: Boolean
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (arabic) "استيراد بيانات المشروع" else "Excel Project Import", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(if (arabic) "حالة Excel" else "Excel Status", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(if (arabic) "بيانات المشروع الحالية" else "Current live project data", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("${if (arabic) "الموقع النشط" else "Active site"}: ${siteName ?: "—"}")
         ReportMetric(if (arabic) "المواقع" else "Sites", siteCount.toString(), Modifier.fillMaxWidth())
