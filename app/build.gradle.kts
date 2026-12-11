@@ -13,7 +13,7 @@ val keyPasswordValue=providers.environmentVariable("SITELEAD_KEY_PASSWORD")
 val hasSigningSecrets=listOf(encodedKeystore,keystorePassword,keyAliasValue,keyPasswordValue).all{it.isPresent&&it.get().isNotBlank()}
 android{
  namespace="com.example.sitelead";compileSdk=35
- defaultConfig{applicationId="com.example.sitelead";minSdk=26;targetSdk=35;versionCode=4;versionName="0.4.0-field-workflows";testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner";buildConfigField("String","BUILD_NUMBER","\"$ciBuildNumber\"")}
+ defaultConfig{applicationId="com.example.sitelead";minSdk=26;targetSdk=35;versionCode=5;versionName="0.4.0-field-workflows";testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner";buildConfigField("String","BUILD_NUMBER","\"$ciBuildNumber\"")}
  signingConfigs{if(hasSigningSecrets)create("release"){storeFile=releaseStoreFile.asFile;storePassword=keystorePassword.get();keyAlias=keyAliasValue.get();keyPassword=keyPasswordValue.get();enableV1Signing=true;enableV2Signing=true}}
  buildTypes{debug{};release{isMinifyEnabled=false;if(hasSigningSecrets)signingConfig=signingConfigs.getByName("release")}}
  buildFeatures{compose=true;buildConfig=true}
