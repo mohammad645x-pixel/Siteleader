@@ -210,34 +210,29 @@ jobs:
           SITELEAD_KEY_PASSWORD: ${{ secrets.SITELEAD_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
 
-      - name: Verify release APK certificate fingerprint
-        shell: bash
+      - name: Verify Release APK Signing Certificate SHA-256
+        env:
+          EXPECTED_SHA256: "B1:FF:93:54:13:89:05:CE:B2:19:9C:FA:16:67:EB:BD:A7:6F:64:E8:7C:3A:C3:90:B4:EC:B7:E9:E6:9E:63:2B"
+          APK_PATH: "app/build/outputs/apk/release/app-release.apk"
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/release/app-release.apk"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          EXPECTED="B1:FF:93:54:13:89:05:CE:B2:19:9C:FA:16:67:EB:BD:A7:6F:64:E8:7C:3A:C3:90:B4:EC:B7:E9:E6:9E:63:2B"
+          test -s "$APK_PATH"
 
-          test -s "$APK" || { echo "::error::Signed release APK not found: $APK"; exit 1; }
-          test -x "$APKSIGNER" || { echo "::error::apksigner not found: $APKSIGNER"; exit 1; }
+          APKSIGNER_BIN="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER_BIN"
+          test -x "$APKSIGNER_BIN"
 
-          echo "Verifying APK signature and extracting signer certificate..."
-          CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK")"
-          printf '%s\n' "$CERT_OUTPUT"
+          "$APKSIGNER_BIN" verify --print-certs "$APK_PATH" | tee certs.txt
 
-          ACTUAL="$(printf '%s\n' "$CERT_OUTPUT" | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F:]+).*/\1/p' | head -n 1 | tr '[:lower:]' '[:upper:]')"
-          if [[ -z "$ACTUAL" ]]; then
-            echo "::error::Could not extract the signer certificate SHA-256 fingerprint."
+          ACTUAL_SHA256="$(grep -i 'Signer #1 certificate SHA-256 digest:' certs.txt | awk '{print toupper($NF)}' | head -n 1 || true)"
+          echo "Actual SHA-256:   ${ACTUAL_SHA256:-<not found>}"
+          echo "Expected SHA-256: $EXPECTED_SHA256"
+
+          if [ -z "$ACTUAL_SHA256" ] || [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
+            echo "::error::Certificate SHA-256 mismatch. Release APK will not be uploaded."
             exit 1
           fi
-
-          echo "Actual APK certificate SHA-256: $ACTUAL"
-          echo "Expected certificate SHA-256:   $EXPECTED"
-          if [[ "$ACTUAL" != "$EXPECTED" ]]; then
-            echo "::error::APK signing certificate fingerprint mismatch. Release artifact will not be uploaded."
-            exit 1
-          fi
-          echo "APK signature verification and certificate fingerprint check passed."
+          echo "Certificate SHA-256 verified successfully."
 
       - name: Remove temporary signing material
         if: always()
