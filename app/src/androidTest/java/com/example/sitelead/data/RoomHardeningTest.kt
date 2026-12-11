@@ -147,7 +147,7 @@ class RoomHardeningTest{
   db.apartment().insert(ApartmentEntity("a1","f1","101"));db.apartment().insert(ApartmentEntity("a2","f2","201"))
   db.worker().insert(WorkerEntity("w1","s1","W1","Worker One"));db.worker().insert(WorkerEntity("w2","s1","W2","Worker Two"));db.worker().insert(WorkerEntity("w3","s2","W3","Other Site Worker"))
   db.task().insert(HvacWorkTaskEntity("task1","a1","FCU Installation","FCU_INSTALL",scheduledDate=20_000L))
-  db.task().insert(HvacWorkTaskEntity("task2","a2","Testing","TEST",scheduledDate=20_000L))
+  db.task().insert(HvacWorkTaskEntity("task2","a1","Testing","TEST",scheduledDate=20_000L))
   val today=LocalDate.now().toEpochDay()
   db.attendance().insert(AttendanceRecordEntity("att1","w1","s1",today,AttendanceStatus.PRESENT))
   db.attendance().insert(AttendanceRecordEntity("att2","w2","s1",today,AttendanceStatus.LATE))
