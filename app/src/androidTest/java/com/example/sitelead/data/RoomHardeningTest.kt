@@ -3,6 +3,10 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.first
@@ -45,6 +49,34 @@ class RoomHardeningTest{
    assertEquals(1,upgraded.openHelper.readableDatabase.query("SELECT * FROM workers WHERE id='legacy-worker'").count)
    assertEquals(0,upgraded.openHelper.readableDatabase.query("SELECT * FROM app_state").count)
    upgraded.appState().save(AppStateEntity(activeSiteId="legacy"));assertEquals("legacy",upgraded.appState().get()?.activeSiteId)
+  }finally{upgraded.close();context.deleteDatabase(name)}
+ }
+ @Test fun realV3ToV4MigrationPreservesValidAssignmentsAndRemovesLegacyColumn()=runBlocking{
+  val name="siteleader-v3-to-v4.db";context.deleteDatabase(name)
+  val legacy=Room.databaseBuilder(context,LegacyV3Database::class.java,name).allowMainThreadQueries().build()
+  val sql=legacy.openHelper.writableDatabase
+  sql.execSQL("INSERT INTO sites(id,name,code) VALUES('s1','Site One','S1')")
+  sql.execSQL("INSERT INTO sites(id,name,code) VALUES('s2','Site Two','S2')")
+  sql.execSQL("INSERT INTO towers(id,siteId,name,code) VALUES('t1','s1','Tower One','T1')")
+  sql.execSQL("INSERT INTO floors(id,towerId,serviceAreaId,floorCode,displayName) VALUES('f1','t1',NULL,'GF','Ground')")
+  sql.execSQL("INSERT INTO apartments(id,floorId,unitNumber) VALUES('a1','f1','101')")
+  sql.execSQL("INSERT INTO workers(id,siteId,employeeCode,fullName,active) VALUES('w1','s1','W1','Worker One',1)")
+  sql.execSQL("INSERT INTO workers(id,siteId,employeeCode,fullName,active) VALUES('w2','s2','W2','Worker Two',1)")
+  sql.execSQL("INSERT INTO hvac_work_tasks(id,apartmentId,title,taskCode,status,scheduledDate,assignedWorkerId,holdReason,completedAt) VALUES('task1','a1','FCU','FCU','IN_PROGRESS',20000,'w1',NULL,NULL)")
+  sql.execSQL("INSERT INTO hvac_work_tasks(id,apartmentId,title,taskCode,status,scheduledDate,assignedWorkerId,holdReason,completedAt) VALUES('task2','a1','Testing','TEST','PENDING',20000,'w2',NULL,NULL)")
+  legacy.close()
+  val upgraded=Room.databaseBuilder(context,AppDatabase::class.java,name).addMigrations(MIGRATION_3_4).addCallback(AppDatabase.CALLBACK).allowMainThreadQueries().build()
+  try{
+   assertEquals(2,upgraded.task().forApartment("a1").first().size)
+   val migrated=upgraded.taskAssignments().forTask("task1").first()
+   assertEquals(1,migrated.size);assertEquals("w1",migrated.single().workerId)
+   assertEquals(0,upgraded.taskAssignments().forTask("task2").first().size)
+   var legacyColumnExists=false
+   upgraded.openHelper.readableDatabase.query("PRAGMA table_info(hvac_work_tasks)").use{cursor->
+    val index=cursor.getColumnIndex("name")
+    while(cursor.moveToNext()) if(cursor.getString(index)=="assignedWorkerId") legacyColumnExists=true
+   }
+   assertEquals(false,legacyColumnExists)
   }finally{upgraded.close();context.deleteDatabase(name)}
  }
  @Test fun towerSummaryAndWorkerWorkLogAreReadOnlyRoomProjections()=runBlocking{
@@ -151,3 +183,14 @@ class RoomHardeningTest{
 }
 @Database(entities=[SiteEntity::class,TowerEntity::class,ServiceAreaEntity::class,FloorEntity::class,ApartmentEntity::class,WorkerEntity::class,HvacWorkTaskEntity::class,AttendanceRecordEntity::class],version=1,exportSchema=false)
 abstract class LegacyV1Database:RoomDatabase(){abstract fun site():SiteDao;abstract fun worker():WorkerDao}
+
+@Entity(tableName="hvac_work_tasks",foreignKeys=[
+ ForeignKey(entity=ApartmentEntity::class,parentColumns=["id"],childColumns=["apartmentId"],onDelete=ForeignKey.CASCADE),
+ ForeignKey(entity=WorkerEntity::class,parentColumns=["id"],childColumns=["assignedWorkerId"],onDelete=ForeignKey.SET_NULL)
+],indices=[Index("apartmentId"),Index("assignedWorkerId"),Index(value=["scheduledDate","status"])])
+data class LegacyV3HvacWorkTaskEntity(
+ @PrimaryKey val id:String,val apartmentId:String,val title:String,val taskCode:String,
+ val status:String,val scheduledDate:Long,val assignedWorkerId:String?,val holdReason:String?,val completedAt:Long?
+)
+@Database(entities=[SiteEntity::class,TowerEntity::class,ServiceAreaEntity::class,FloorEntity::class,ApartmentEntity::class,WorkerEntity::class,LegacyV3HvacWorkTaskEntity::class,AttendanceRecordEntity::class,AppStateEntity::class],version=3,exportSchema=false)
+abstract class LegacyV3Database:RoomDatabase()
