@@ -48,7 +48,7 @@ data class AppStateEntity(@PrimaryKey val id:Int=1,val activeSiteId:String?=null
  @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:HvacWorkTaskEntity)
  @Query("UPDATE hvac_work_tasks SET status=:status,completedAt=:completedAt WHERE id=:id") suspend fun updateStatus(id:String,status:String,completedAt:Long?)
 }
-@Dao interface AttendanceDao { @Query("SELECT * FROM attendance_records WHERE siteId=:site AND workDate=:date ORDER BY workerId") fun forDay(site:String,date:Long):Flow<List<AttendanceRecordEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:AttendanceRecordEntity) }
+@Dao interface AttendanceDao { @Query("SELECT * FROM attendance_records WHERE siteId=:site AND workDate=:date ORDER BY workerId") fun forDay(site:String,date:Long):Flow<List<AttendanceRecordEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:AttendanceRecordEntity); @Query("UPDATE attendance_records SET status=:status WHERE workerId=:workerId AND workDate=:date") suspend fun updateStatus(workerId:String,date:Long,status:String) }
 @Dao interface AppStateDao { @Query("SELECT * FROM app_state WHERE id=1") fun observe():Flow<AppStateEntity?>; @Query("SELECT * FROM app_state WHERE id=1") suspend fun get():AppStateEntity?; @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun save(v:AppStateEntity) }
 @Dao interface DashboardDao {
  @Query("SELECT (SELECT COUNT(*) FROM towers) towerCount,(SELECT COUNT(*) FROM apartments) apartmentCount,(SELECT COUNT(*) FROM attendance_records WHERE workDate=:day AND status='PRESENT') workersPresentToday,(SELECT COUNT(*) FROM hvac_work_tasks WHERE scheduledDate=:day AND status='COMPLETED') completedTasksToday,(SELECT COUNT(*) FROM hvac_work_tasks WHERE scheduledDate=:day) totalTasksToday")
@@ -76,7 +76,7 @@ interface SiteleaderRepository{
  suspend fun saveAppState(v:AppStateEntity); suspend fun addSite(v:SiteEntity); suspend fun addTower(v:TowerEntity)
  suspend fun addServiceArea(v:ServiceAreaEntity); suspend fun addFloor(v:FloorEntity); suspend fun addApartment(v:ApartmentEntity)
  suspend fun addWorker(v:WorkerEntity); suspend fun addTask(v:HvacWorkTaskEntity); suspend fun updateTaskStatus(id:String,status:String)
- suspend fun addAttendance(v:AttendanceRecordEntity):AttendanceInsertResult
+ suspend fun addAttendance(v:AttendanceRecordEntity):AttendanceInsertResult; suspend fun updateAttendanceStatus(workerId:String,date:Long,status:String)
 }
 class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository{
  override fun observeDashboard(day:Long)=db.dashboard().stats(day); override fun observeSites()=db.site().all()
@@ -91,6 +91,7 @@ class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository{
  override suspend fun addApartment(v:ApartmentEntity)=db.apartment().insert(v); override suspend fun addWorker(v:WorkerEntity)=db.worker().insert(v)
  override suspend fun addTask(v:HvacWorkTaskEntity){require(v.status in HvacTaskStatus.all){"Unsupported HVAC task status: ${v.status}"};db.task().insert(v)}
  override suspend fun updateTaskStatus(id:String,status:String){require(status in HvacTaskStatus.all){"Unsupported HVAC task status: $status"};db.task().updateStatus(id,status,if(status==HvacTaskStatus.COMPLETED)System.currentTimeMillis() else null)}
+ override suspend fun updateAttendanceStatus(workerId:String,date:Long,status:String){require(status in AttendanceStatus.all){"Unsupported attendance status: $status"};db.attendance().updateStatus(workerId,date,status)}
  override suspend fun addAttendance(v:AttendanceRecordEntity):AttendanceInsertResult{
   require(v.status in AttendanceStatus.all){"Unsupported attendance status: ${v.status}"}
   try{db.attendance().insert(v);return AttendanceInsertResult.Saved}catch(e:SQLiteConstraintException){
