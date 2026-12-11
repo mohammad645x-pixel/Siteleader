@@ -106,7 +106,6 @@ private val brand=Color(0xFF2457D6)
    }}
   }
  }
-}
 @Composable private fun Metric(label:String,value:String,modifier:Modifier=Modifier){Card(modifier,border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(14.dp)){Text(label,color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelMedium);Text(value,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)}}}
 @Composable private fun SelectRow(label:String,selected:Boolean,onClick:()->Unit){Card(Modifier.fillMaxWidth().clickable(onClick=onClick),border=BorderStroke(1.dp,if(selected)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),colors=CardDefaults.cardColors(containerColor=if(selected)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));if(selected)Icon(Icons.Default.CheckCircle,"Selected")else Icon(Icons.Default.ChevronRight,null)}}}
 @Composable private fun ContextLine(label:String,value:String){Text("$label: $value",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
