@@ -131,7 +131,7 @@ jobs:
       - name: Generate and verify Room schema
         run: |
           gradle kspDebugKotlin --no-daemon
-          test -s app/schemas/com.example.sitelead.data.AppDatabase/2.json
+          test -s app/schemas/com.example.sitelead.data.AppDatabase/3.json
 
       - name: Assemble debug smoke-test APK
         run: gradle assembleDebug --no-daemon

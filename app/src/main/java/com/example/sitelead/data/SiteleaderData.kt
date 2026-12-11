@@ -1,5 +1,4 @@
 package com.example.sitelead.data
-
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.*
 import androidx.room.migration.Migration
@@ -9,37 +8,34 @@ import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
 object AttendanceStatus {
-    const val PRESENT = "PRESENT"
-    const val ABSENT = "ABSENT"
-    const val LATE = "LATE"
-    const val LEAVE = "LEAVE"
-    val all = setOf(PRESENT, ABSENT, LATE, LEAVE)
+ const val PRESENT="PRESENT"; const val ABSENT="ABSENT"; const val LATE="LATE"; const val LEAVE="LEAVE"
+ val all=setOf(PRESENT,ABSENT,LATE,LEAVE)
 }
 object HvacTaskStatus {
-    const val PENDING = "PENDING"
-    const val IN_PROGRESS = "IN_PROGRESS"
-    const val ON_HOLD = "ON_HOLD"
-    const val COMPLETED = "COMPLETED"
-    val all = setOf(PENDING, IN_PROGRESS, ON_HOLD, COMPLETED)
+ const val PENDING="PENDING"; const val IN_PROGRESS="IN_PROGRESS"; const val ON_HOLD="ON_HOLD"; const val COMPLETED="COMPLETED"
+ val all=setOf(PENDING,IN_PROGRESS,ON_HOLD,COMPLETED)
+ fun next(status:String)=when(status){PENDING->IN_PROGRESS;IN_PROGRESS->COMPLETED;COMPLETED->PENDING;ON_HOLD->IN_PROGRESS;else->PENDING}
 }
-fun LocalDate.toSiteleaderDay(): Long = toEpochDay()
+fun LocalDate.toSiteleaderDay():Long=toEpochDay()
 
-@Entity(tableName="sites", indices=[Index(value=["code"], unique=true)])
-data class SiteEntity(@PrimaryKey val id:String, val name:String, val code:String)
-@Entity(tableName="towers", foreignKeys=[ForeignKey(entity=SiteEntity::class,parentColumns=["id"],childColumns=["siteId"],onDelete=ForeignKey.CASCADE)], indices=[Index("siteId"),Index(value=["siteId","code"],unique=true)])
+@Entity(tableName="sites",indices=[Index(value=["code"],unique=true)])
+data class SiteEntity(@PrimaryKey val id:String,val name:String,val code:String)
+@Entity(tableName="towers",foreignKeys=[ForeignKey(entity=SiteEntity::class,parentColumns=["id"],childColumns=["siteId"],onDelete=ForeignKey.CASCADE)],indices=[Index("siteId"),Index(value=["siteId","code"],unique=true)])
 data class TowerEntity(@PrimaryKey val id:String,val siteId:String,val name:String,val code:String)
-@Entity(tableName="service_areas", foreignKeys=[ForeignKey(entity=SiteEntity::class,parentColumns=["id"],childColumns=["siteId"],onDelete=ForeignKey.CASCADE)], indices=[Index("siteId"),Index(value=["siteId","code"],unique=true)])
+@Entity(tableName="service_areas",foreignKeys=[ForeignKey(entity=SiteEntity::class,parentColumns=["id"],childColumns=["siteId"],onDelete=ForeignKey.CASCADE)],indices=[Index("siteId"),Index(value=["siteId","code"],unique=true)])
 data class ServiceAreaEntity(@PrimaryKey val id:String,val siteId:String,val name:String,val code:String)
-@Entity(tableName="floors", foreignKeys=[ForeignKey(entity=TowerEntity::class,parentColumns=["id"],childColumns=["towerId"],onDelete=ForeignKey.CASCADE),ForeignKey(entity=ServiceAreaEntity::class,parentColumns=["id"],childColumns=["serviceAreaId"],onDelete=ForeignKey.CASCADE)], indices=[Index("towerId"),Index("serviceAreaId")])
+@Entity(tableName="floors",foreignKeys=[ForeignKey(entity=TowerEntity::class,parentColumns=["id"],childColumns=["towerId"],onDelete=ForeignKey.CASCADE),ForeignKey(entity=ServiceAreaEntity::class,parentColumns=["id"],childColumns=["serviceAreaId"],onDelete=ForeignKey.CASCADE)],indices=[Index("towerId"),Index("serviceAreaId")])
 data class FloorEntity(@PrimaryKey val id:String,val towerId:String?,val serviceAreaId:String?,val floorCode:String,val displayName:String)
-@Entity(tableName="apartments", foreignKeys=[ForeignKey(entity=FloorEntity::class,parentColumns=["id"],childColumns=["floorId"],onDelete=ForeignKey.CASCADE)], indices=[Index("floorId"),Index(value=["floorId","unitNumber"],unique=true)])
+@Entity(tableName="apartments",foreignKeys=[ForeignKey(entity=FloorEntity::class,parentColumns=["id"],childColumns=["floorId"],onDelete=ForeignKey.CASCADE)],indices=[Index("floorId"),Index(value=["floorId","unitNumber"],unique=true)])
 data class ApartmentEntity(@PrimaryKey val id:String,val floorId:String,val unitNumber:String)
-@Entity(tableName="workers", foreignKeys=[ForeignKey(entity=SiteEntity::class,parentColumns=["id"],childColumns=["siteId"],onDelete=ForeignKey.CASCADE)], indices=[Index("siteId"),Index(value=["siteId","employeeCode"],unique=true)])
+@Entity(tableName="workers",foreignKeys=[ForeignKey(entity=SiteEntity::class,parentColumns=["id"],childColumns=["siteId"],onDelete=ForeignKey.CASCADE)],indices=[Index("siteId"),Index(value=["siteId","employeeCode"],unique=true)])
 data class WorkerEntity(@PrimaryKey val id:String,val siteId:String,val employeeCode:String,val fullName:String,val active:Boolean=true)
-@Entity(tableName="hvac_work_tasks", foreignKeys=[ForeignKey(entity=ApartmentEntity::class,parentColumns=["id"],childColumns=["apartmentId"],onDelete=ForeignKey.CASCADE),ForeignKey(entity=WorkerEntity::class,parentColumns=["id"],childColumns=["assignedWorkerId"],onDelete=ForeignKey.SET_NULL)], indices=[Index("apartmentId"),Index("assignedWorkerId"),Index(value=["scheduledDate","status"])])
+@Entity(tableName="hvac_work_tasks",foreignKeys=[ForeignKey(entity=ApartmentEntity::class,parentColumns=["id"],childColumns=["apartmentId"],onDelete=ForeignKey.CASCADE),ForeignKey(entity=WorkerEntity::class,parentColumns=["id"],childColumns=["assignedWorkerId"],onDelete=ForeignKey.SET_NULL)],indices=[Index("apartmentId"),Index("assignedWorkerId"),Index(value=["scheduledDate","status"])])
 data class HvacWorkTaskEntity(@PrimaryKey val id:String,val apartmentId:String,val title:String,val taskCode:String,val status:String=HvacTaskStatus.PENDING,val scheduledDate:Long,val assignedWorkerId:String?=null,val holdReason:String?=null,val completedAt:Long?=null)
-@Entity(tableName="attendance_records", foreignKeys=[ForeignKey(entity=WorkerEntity::class,parentColumns=["id"],childColumns=["workerId"],onDelete=ForeignKey.CASCADE),ForeignKey(entity=SiteEntity::class,parentColumns=["id"],childColumns=["siteId"],onDelete=ForeignKey.CASCADE)], indices=[Index("siteId"),Index("workDate"),Index(value=["workerId","workDate"],unique=true),Index(value=["siteId","workDate","status"])])
+@Entity(tableName="attendance_records",foreignKeys=[ForeignKey(entity=WorkerEntity::class,parentColumns=["id"],childColumns=["workerId"],onDelete=ForeignKey.CASCADE),ForeignKey(entity=SiteEntity::class,parentColumns=["id"],childColumns=["siteId"],onDelete=ForeignKey.CASCADE)],indices=[Index("siteId"),Index("workDate"),Index(value=["workerId","workDate"],unique=true),Index(value=["siteId","workDate","status"])])
 data class AttendanceRecordEntity(@PrimaryKey val id:String,val workerId:String,val siteId:String,val workDate:Long,val status:String)
+@Entity(tableName="app_state")
+data class AppStateEntity(@PrimaryKey val id:Int=1,val activeSiteId:String?=null,val activeParentId:String?=null,val activeParentType:String?=null,val activeFloorId:String?=null,val activeApartmentId:String?=null)
 
 @Dao interface SiteDao { @Query("SELECT * FROM sites ORDER BY name") fun all():Flow<List<SiteEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:SiteEntity) }
 @Dao interface TowerDao { @Query("SELECT * FROM towers WHERE siteId=:id ORDER BY name") fun forSite(id:String):Flow<List<TowerEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:TowerEntity) }
@@ -47,91 +43,59 @@ data class AttendanceRecordEntity(@PrimaryKey val id:String,val workerId:String,
 @Dao interface FloorDao { @Query("SELECT * FROM floors WHERE towerId=:id OR serviceAreaId=:id ORDER BY floorCode") fun forParent(id:String):Flow<List<FloorEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:FloorEntity) }
 @Dao interface ApartmentDao { @Query("SELECT * FROM apartments WHERE floorId=:id ORDER BY unitNumber") fun forFloor(id:String):Flow<List<ApartmentEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:ApartmentEntity) }
 @Dao interface WorkerDao { @Query("SELECT * FROM workers WHERE siteId=:id ORDER BY fullName") fun forSite(id:String):Flow<List<WorkerEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:WorkerEntity) }
-@Dao interface TaskDao { @Query("SELECT * FROM hvac_work_tasks WHERE apartmentId=:id ORDER BY scheduledDate,taskCode") fun forApartment(id:String):Flow<List<HvacWorkTaskEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:HvacWorkTaskEntity) }
+@Dao interface TaskDao {
+ @Query("SELECT * FROM hvac_work_tasks WHERE apartmentId=:id ORDER BY scheduledDate,taskCode") fun forApartment(id:String):Flow<List<HvacWorkTaskEntity>>
+ @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:HvacWorkTaskEntity)
+ @Query("UPDATE hvac_work_tasks SET status=:status,completedAt=:completedAt WHERE id=:id") suspend fun updateStatus(id:String,status:String,completedAt:Long?)
+}
 @Dao interface AttendanceDao { @Query("SELECT * FROM attendance_records WHERE siteId=:site AND workDate=:date ORDER BY workerId") fun forDay(site:String,date:Long):Flow<List<AttendanceRecordEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:AttendanceRecordEntity) }
+@Dao interface AppStateDao { @Query("SELECT * FROM app_state WHERE id=1") fun observe():Flow<AppStateEntity?>; @Query("SELECT * FROM app_state WHERE id=1") suspend fun get():AppStateEntity?; @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun save(v:AppStateEntity) }
 @Dao interface DashboardDao {
  @Query("SELECT (SELECT COUNT(*) FROM towers) towerCount,(SELECT COUNT(*) FROM apartments) apartmentCount,(SELECT COUNT(*) FROM attendance_records WHERE workDate=:day AND status='PRESENT') workersPresentToday,(SELECT COUNT(*) FROM hvac_work_tasks WHERE scheduledDate=:day AND status='COMPLETED') completedTasksToday,(SELECT COUNT(*) FROM hvac_work_tasks WHERE scheduledDate=:day) totalTasksToday")
  fun stats(day:Long):Flow<DashboardStats>
 }
-
-private const val FLOOR_INSERT_TRIGGER = """
-CREATE TRIGGER IF NOT EXISTS validate_floor_parent_insert BEFORE INSERT ON floors
-FOR EACH ROW WHEN ((NEW.towerId IS NULL) = (NEW.serviceAreaId IS NULL))
-BEGIN SELECT RAISE(ABORT, 'Floor must belong to exactly one tower or service area'); END
-"""
-private const val FLOOR_UPDATE_TRIGGER = """
-CREATE TRIGGER IF NOT EXISTS validate_floor_parent_update BEFORE UPDATE OF towerId,serviceAreaId ON floors
-FOR EACH ROW WHEN ((NEW.towerId IS NULL) = (NEW.serviceAreaId IS NULL))
-BEGIN SELECT RAISE(ABORT, 'Floor must belong to exactly one tower or service area'); END
-"""
-private fun installFloorTriggers(db:SupportSQLiteDatabase) { db.execSQL(FLOOR_INSERT_TRIGGER); db.execSQL(FLOOR_UPDATE_TRIGGER) }
-
-val MIGRATION_1_2:Migration=object:Migration(1,2) {
- override fun migrate(db:SupportSQLiteDatabase) { installFloorTriggers(db) }
+private const val FLOOR_INSERT_TRIGGER="""CREATE TRIGGER IF NOT EXISTS validate_floor_parent_insert BEFORE INSERT ON floors FOR EACH ROW WHEN ((NEW.towerId IS NULL) = (NEW.serviceAreaId IS NULL)) BEGIN SELECT RAISE(ABORT, 'Floor must belong to exactly one tower or service area'); END"""
+private const val FLOOR_UPDATE_TRIGGER="""CREATE TRIGGER IF NOT EXISTS validate_floor_parent_update BEFORE UPDATE OF towerId,serviceAreaId ON floors FOR EACH ROW WHEN ((NEW.towerId IS NULL) = (NEW.serviceAreaId IS NULL)) BEGIN SELECT RAISE(ABORT, 'Floor must belong to exactly one tower or service area'); END"""
+private fun installFloorTriggers(db:SupportSQLiteDatabase){db.execSQL(FLOOR_INSERT_TRIGGER);db.execSQL(FLOOR_UPDATE_TRIGGER)}
+val MIGRATION_1_2:Migration=object:Migration(1,2){override fun migrate(db:SupportSQLiteDatabase){installFloorTriggers(db)}}
+val MIGRATION_2_3:Migration=object:Migration(2,3){override fun migrate(db:SupportSQLiteDatabase){db.execSQL("CREATE TABLE IF NOT EXISTS app_state (id INTEGER NOT NULL, activeSiteId TEXT, activeParentId TEXT, activeParentType TEXT, activeFloorId TEXT, activeApartmentId TEXT, PRIMARY KEY(id))")}}
+@Database(entities=[SiteEntity::class,TowerEntity::class,ServiceAreaEntity::class,FloorEntity::class,ApartmentEntity::class,WorkerEntity::class,HvacWorkTaskEntity::class,AttendanceRecordEntity::class,AppStateEntity::class],version=3,exportSchema=true)
+abstract class AppDatabase:RoomDatabase(){
+ abstract fun site():SiteDao; abstract fun tower():TowerDao; abstract fun serviceArea():ServiceAreaDao; abstract fun floor():FloorDao
+ abstract fun apartment():ApartmentDao; abstract fun worker():WorkerDao; abstract fun task():TaskDao; abstract fun attendance():AttendanceDao
+ abstract fun dashboard():DashboardDao; abstract fun appState():AppStateDao
+ companion object{val CALLBACK=object:RoomDatabase.Callback(){override fun onCreate(db:SupportSQLiteDatabase){installFloorTriggers(db)}}}
 }
-@Database(entities=[SiteEntity::class,TowerEntity::class,ServiceAreaEntity::class,FloorEntity::class,ApartmentEntity::class,WorkerEntity::class,HvacWorkTaskEntity::class,AttendanceRecordEntity::class],version=2,exportSchema=true)
-abstract class AppDatabase:RoomDatabase() {
- abstract fun site():SiteDao
- abstract fun tower():TowerDao
- abstract fun serviceArea():ServiceAreaDao
- abstract fun floor():FloorDao
- abstract fun apartment():ApartmentDao
- abstract fun worker():WorkerDao
- abstract fun task():TaskDao
- abstract fun attendance():AttendanceDao
- abstract fun dashboard():DashboardDao
- companion object { val CALLBACK=object:RoomDatabase.Callback(){ override fun onCreate(db:SupportSQLiteDatabase){ installFloorTriggers(db) } } }
-}
-sealed interface AttendanceInsertResult { data object Saved:AttendanceInsertResult; data object DuplicateWorkerDay:AttendanceInsertResult }
-
-interface SiteleaderRepository {
- fun observeDashboard(day:Long):Flow<DashboardStats>
- fun observeSites():Flow<List<SiteEntity>>
- fun observeTowers(site:String):Flow<List<TowerEntity>>
- fun observeServiceAreas(site:String):Flow<List<ServiceAreaEntity>>
- fun observeFloors(parent:String):Flow<List<FloorEntity>>
- fun observeApartments(floor:String):Flow<List<ApartmentEntity>>
- fun observeWorkers(site:String):Flow<List<WorkerEntity>>
- fun observeAttendance(site:String,date:Long):Flow<List<AttendanceRecordEntity>>
- fun observeTasks(apartment:String):Flow<List<HvacWorkTaskEntity>>
- suspend fun addSite(v:SiteEntity)
- suspend fun addTower(v:TowerEntity)
- suspend fun addServiceArea(v:ServiceAreaEntity)
- suspend fun addFloor(v:FloorEntity)
- suspend fun addApartment(v:ApartmentEntity)
- suspend fun addWorker(v:WorkerEntity)
- suspend fun addTask(v:HvacWorkTaskEntity)
+sealed interface AttendanceInsertResult{data object Saved:AttendanceInsertResult;data object DuplicateWorkerDay:AttendanceInsertResult}
+interface SiteleaderRepository{
+ fun observeDashboard(day:Long):Flow<DashboardStats>; fun observeSites():Flow<List<SiteEntity>>
+ fun observeTowers(site:String):Flow<List<TowerEntity>>; fun observeServiceAreas(site:String):Flow<List<ServiceAreaEntity>>
+ fun observeFloors(parent:String):Flow<List<FloorEntity>>; fun observeApartments(floor:String):Flow<List<ApartmentEntity>>
+ fun observeWorkers(site:String):Flow<List<WorkerEntity>>; fun observeAttendance(site:String,date:Long):Flow<List<AttendanceRecordEntity>>
+ fun observeTasks(apartment:String):Flow<List<HvacWorkTaskEntity>>; fun observeAppState():Flow<AppStateEntity?>
+ suspend fun saveAppState(v:AppStateEntity); suspend fun addSite(v:SiteEntity); suspend fun addTower(v:TowerEntity)
+ suspend fun addServiceArea(v:ServiceAreaEntity); suspend fun addFloor(v:FloorEntity); suspend fun addApartment(v:ApartmentEntity)
+ suspend fun addWorker(v:WorkerEntity); suspend fun addTask(v:HvacWorkTaskEntity); suspend fun updateTaskStatus(id:String,status:String)
  suspend fun addAttendance(v:AttendanceRecordEntity):AttendanceInsertResult
 }
-class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository {
- override fun observeDashboard(day:Long)=db.dashboard().stats(day)
- override fun observeSites()=db.site().all()
- override fun observeTowers(site:String)=db.tower().forSite(site)
- override fun observeServiceAreas(site:String)=db.serviceArea().forSite(site)
- override fun observeFloors(parent:String)=db.floor().forParent(parent)
- override fun observeApartments(floor:String)=db.apartment().forFloor(floor)
- override fun observeWorkers(site:String)=db.worker().forSite(site)
- override fun observeAttendance(site:String,date:Long)=db.attendance().forDay(site,date)
- override fun observeTasks(apartment:String)=db.task().forApartment(apartment)
- override suspend fun addSite(v:SiteEntity)=db.site().insert(v)
- override suspend fun addTower(v:TowerEntity)=db.tower().insert(v)
+class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository{
+ override fun observeDashboard(day:Long)=db.dashboard().stats(day); override fun observeSites()=db.site().all()
+ override fun observeTowers(site:String)=db.tower().forSite(site); override fun observeServiceAreas(site:String)=db.serviceArea().forSite(site)
+ override fun observeFloors(parent:String)=db.floor().forParent(parent); override fun observeApartments(floor:String)=db.apartment().forFloor(floor)
+ override fun observeWorkers(site:String)=db.worker().forSite(site); override fun observeAttendance(site:String,date:Long)=db.attendance().forDay(site,date)
+ override fun observeTasks(apartment:String)=db.task().forApartment(apartment); override fun observeAppState()=db.appState().observe()
+ override suspend fun saveAppState(v:AppStateEntity)=db.appState().save(v)
+ override suspend fun addSite(v:SiteEntity)=db.site().insert(v); override suspend fun addTower(v:TowerEntity)=db.tower().insert(v)
  override suspend fun addServiceArea(v:ServiceAreaEntity)=db.serviceArea().insert(v)
- override suspend fun addFloor(v:FloorEntity) {
-  require((v.towerId==null) xor (v.serviceAreaId==null)) { "A floor must belong to exactly one tower or service area." }
-  db.floor().insert(v)
- }
- override suspend fun addApartment(v:ApartmentEntity)=db.apartment().insert(v)
- override suspend fun addWorker(v:WorkerEntity)=db.worker().insert(v)
- override suspend fun addTask(v:HvacWorkTaskEntity) {
-  require(v.status in HvacTaskStatus.all) { "Unsupported HVAC task status: ${v.status}" }
-  db.task().insert(v)
- }
- override suspend fun addAttendance(v:AttendanceRecordEntity):AttendanceInsertResult {
-  require(v.status in AttendanceStatus.all) { "Unsupported attendance status: ${v.status}" }
-  try { db.attendance().insert(v); return AttendanceInsertResult.Saved }
-  catch (e:SQLiteConstraintException) {
-   val message=e.message.orEmpty()
-   if(message.contains("UNIQUE constraint failed: attendance_records.workerId") && message.contains("attendance_records.workDate")) return AttendanceInsertResult.DuplicateWorkerDay
+ override suspend fun addFloor(v:FloorEntity){require((v.towerId==null) xor (v.serviceAreaId==null)){"A floor must belong to exactly one tower or service area."};db.floor().insert(v)}
+ override suspend fun addApartment(v:ApartmentEntity)=db.apartment().insert(v); override suspend fun addWorker(v:WorkerEntity)=db.worker().insert(v)
+ override suspend fun addTask(v:HvacWorkTaskEntity){require(v.status in HvacTaskStatus.all){"Unsupported HVAC task status: ${v.status}"};db.task().insert(v)}
+ override suspend fun updateTaskStatus(id:String,status:String){require(status in HvacTaskStatus.all){"Unsupported HVAC task status: $status"};db.task().updateStatus(id,status,if(status==HvacTaskStatus.COMPLETED)System.currentTimeMillis() else null)}
+ override suspend fun addAttendance(v:AttendanceRecordEntity):AttendanceInsertResult{
+  require(v.status in AttendanceStatus.all){"Unsupported attendance status: ${v.status}"}
+  try{db.attendance().insert(v);return AttendanceInsertResult.Saved}catch(e:SQLiteConstraintException){
+   val m=e.message.orEmpty()
+   if(m.contains("UNIQUE constraint failed: attendance_records.workerId")&&m.contains("attendance_records.workDate"))return AttendanceInsertResult.DuplicateWorkerDay
    throw e
   }
  }
