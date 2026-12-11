@@ -84,10 +84,10 @@ private fun FieldApp(repository: SiteleaderRepository) {
             .onFailure { contextRestoreError = it.message ?: "Could not restore saved project context." }
     }
 
-    val stats by repository.observeDashboard(today).collectAsState(initial = DashboardStats())
     val sites by repository.observeSites().collectAsState(initial = emptyList())
     val appState by repository.observeAppState().collectAsState(initial = null)
     val activeSiteId = appState?.activeSiteId
+    val stats by repository.observeDashboard(activeSiteId, today).collectAsState(initial = DashboardStats())
     val activeParentId = appState?.activeParentId
     val activeParentType = appState?.activeParentType
     val activeFloorId = appState?.activeFloorId
