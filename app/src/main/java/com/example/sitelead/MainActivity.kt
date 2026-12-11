@@ -52,7 +52,8 @@ private enum class Screen(val en: String, val ar: String) {
     HVAC("Apartment HVAC Works", "أعمال التكييف داخل الشقة"),
     ATTENDANCE("Attendance", "الحضور"),
     REPORTS("Daily Report", "التقرير اليومي"),
-    IMPORT("Excel Import", "استيراد Excel")
+    IMPORT("Excel Import", "استيراد Excel"),
+    TOWER_SUMMARY("Tower Summary", "ملخص الأبراج")
 }
 
 private fun uid() = UUID.randomUUID().toString()
@@ -91,6 +92,10 @@ private fun FieldApp(repository: SiteleaderRepository) {
 
     val towers by (if (activeSiteId == null) flowOf(emptyList<TowerEntity>())
         else repository.observeTowers(activeSiteId)).collectAsState(initial = emptyList())
+    val towerSummaries by (if (activeSiteId == null) flowOf(emptyList<TowerSummaryRow>())
+        else repository.observeTowerSummaries(activeSiteId)).collectAsState(initial = emptyList())
+    val workerWorkLog by (if (activeSiteId == null) flowOf(emptyList<WorkerWorkLogRow>())
+        else repository.observeWorkerWorkLog(activeSiteId)).collectAsState(initial = emptyList())
     val serviceAreas by (if (activeSiteId == null) flowOf(emptyList<ServiceAreaEntity>())
         else repository.observeServiceAreas(activeSiteId)).collectAsState(initial = emptyList())
     val floors by (if (activeParentId == null) flowOf(emptyList<FloorEntity>())
@@ -178,256 +183,131 @@ private fun FieldApp(repository: SiteleaderRepository) {
                             )
                         }
 
-                        Screen.SITE -> {
-                            item {
-                                SectionHeading(if (arabic) "المواقع النشطة" else "Active Sites")
-                                Text(
-                                    if (arabic) "اختر موقعاً لمتابعة الأبراج ومناطق الخدمات."
-                                    else "Choose a site to manage its towers and service areas.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            items(sites, key = { it.id }) { site ->
-                                SelectRow(
-                                    label = "${site.name} • ${site.code}",
-                                    selected = activeSiteId == site.id
-                                ) {
-                                    saveState {
-                                        it.copy(
-                                            activeSiteId = site.id,
-                                            activeParentId = null,
-                                            activeParentType = null,
-                                            activeFloorId = null,
-                                            activeApartmentId = null
-                                        )
-                                    }
+                        Screen.SITE -> item {
+                            SiteSelectionScreen(
+                                sites = sites,
+                                activeSiteId = activeSiteId,
+                                arabic = arabic,
+                                onSelect = { site ->
+                                    saveState { it.copy(activeSiteId = site.id, activeParentId = null, activeParentType = null, activeFloorId = null, activeApartmentId = null) }
                                     navigate(Screen.TOWERS)
-                                }
-                            }
-                            item {
-                                var name by remember { mutableStateOf("") }
-                                var code by remember { mutableStateOf("") }
-                                EntryCard("Add site", name, { name = it }, code, { code = it }) {
-                                    if (name.isNotBlank() && code.isNotBlank()) scope.launch {
-                                        repository.addSite(SiteEntity(uid(), name.trim(), code.trim().uppercase()))
-                                        name = ""
-                                        code = ""
+                                },
+                                onAdd = { name, code ->
+                                    scope.launch {
+                                        runCatching { repository.addSite(SiteEntity(uid(), name.trim(), code.trim().uppercase())) }
+                                            .onSuccess { operationMessage = if (arabic) "تمت إضافة الموقع" else "Site added" }
+                                            .onFailure { operationMessage = if (arabic) "تعذرت إضافة الموقع؛ تحقق من الرمز." else "Could not add site; check the code." }
                                     }
                                 }
-                            }
+                            )
                         }
 
-                        Screen.TOWERS -> {
-                            item {
-                                ContextLine(
-                                    if (arabic) "الموقع الحالي" else "Active site",
-                                    activeSiteName ?: "—"
-                                )
-                                SectionHeading(if (arabic) "الأبراج" else "Towers")
-                            }
-                            items(towers, key = { it.id }) { tower ->
-                                SelectRow("${tower.name} • ${tower.code}", activeParentId == tower.id) {
-                                    saveState {
-                                        it.copy(
-                                            activeParentId = tower.id,
-                                            activeParentType = "TOWER",
-                                            activeFloorId = null,
-                                            activeApartmentId = null
-                                        )
-                                    }
+                        Screen.TOWERS -> item {
+                            TowerServiceAreasScreen(
+                                siteName = activeSiteName,
+                                towers = towers,
+                                serviceAreas = serviceAreas,
+                                activeParentId = activeParentId,
+                                arabic = arabic,
+                                onSelectTower = { tower ->
+                                    saveState { it.copy(activeParentId = tower.id, activeParentType = "TOWER", activeFloorId = null, activeApartmentId = null) }
                                     navigate(Screen.FLOORS)
-                                }
-                            }
-                            item { SectionHeading(if (arabic) "مناطق الخدمات" else "Service Areas") }
-                            items(serviceAreas, key = { it.id }) { area ->
-                                SelectRow("${area.name} • ${area.code}", activeParentId == area.id) {
-                                    saveState {
-                                        it.copy(
-                                            activeParentId = area.id,
-                                            activeParentType = "SERVICE_AREA",
-                                            activeFloorId = null,
-                                            activeApartmentId = null
-                                        )
-                                    }
+                                },
+                                onSelectServiceArea = { area ->
+                                    saveState { it.copy(activeParentId = area.id, activeParentType = "SERVICE_AREA", activeFloorId = null, activeApartmentId = null) }
                                     navigate(Screen.FLOORS)
-                                }
-                            }
-                            item {
-                                var name by remember { mutableStateOf("") }
-                                var code by remember { mutableStateOf("") }
-                                EntryCard("Add tower", name, { name = it }, code, { code = it }) {
-                                    if (activeSiteId != null && name.isNotBlank() && code.isNotBlank()) scope.launch {
-                                        repository.addTower(TowerEntity(uid(), activeSiteId, name.trim(), code.trim().uppercase()))
-                                        name = ""
-                                        code = ""
+                                },
+                                onAddTower = { name, code ->
+                                    if (activeSiteId != null) scope.launch {
+                                        runCatching { repository.addTower(TowerEntity(uid(), activeSiteId, name.trim(), code.trim().uppercase())) }
+                                            .onSuccess { operationMessage = if (arabic) "تمت إضافة البرج" else "Tower added" }
+                                            .onFailure { operationMessage = if (arabic) "تعذرت إضافة البرج؛ تحقق من الرمز." else "Could not add tower; check the code." }
                                     }
-                                }
-                            }
-                            item {
-                                var name by remember { mutableStateOf("") }
-                                var code by remember { mutableStateOf("") }
-                                EntryCard("Add service area", name, { name = it }, code, { code = it }) {
-                                    if (activeSiteId != null && name.isNotBlank() && code.isNotBlank()) scope.launch {
-                                        repository.addServiceArea(ServiceAreaEntity(uid(), activeSiteId, name.trim(), code.trim().uppercase()))
-                                        name = ""
-                                        code = ""
+                                },
+                                onAddServiceArea = { name, code ->
+                                    if (activeSiteId != null) scope.launch {
+                                        runCatching { repository.addServiceArea(ServiceAreaEntity(uid(), activeSiteId, name.trim(), code.trim().uppercase())) }
+                                            .onSuccess { operationMessage = if (arabic) "تمت إضافة منطقة الخدمات" else "Service area added" }
+                                            .onFailure { operationMessage = if (arabic) "تعذرت الإضافة؛ تحقق من الرمز." else "Could not add service area; check the code." }
                                     }
-                                }
-                            }
+                                },
+                                onOpenSummary = { navigate(Screen.TOWER_SUMMARY) },
+                                feedback = operationMessage
+                            )
                         }
 
-                        Screen.FLOORS -> {
-                            item {
-                                ContextLine(if (arabic) "البرج / منطقة الخدمات المحددة" else "Selected parent", activeParentLabel ?: if (activeParentId == null) "—" else if (arabic) "جارٍ تحميل الاسم..." else "Loading name…")
-                                SectionHeading(if (arabic) "الطوابق" else "Floors")
-                            }
-                            items(floors, key = { it.id }) { floor ->
-                                SelectRow("${floor.displayName} • ${floor.floorCode}", activeFloorId == floor.id) {
+                        Screen.FLOORS -> item {
+                            FloorSelectionScreen(
+                                parentLabel = activeParentLabel,
+                                floors = floors,
+                                activeFloorId = activeFloorId,
+                                arabic = arabic,
+                                onSelect = { floor ->
                                     saveState { it.copy(activeFloorId = floor.id, activeApartmentId = null) }
                                     navigate(Screen.APARTMENTS)
-                                }
-                            }
-                            item {
-                                SectionHeading(if (arabic) "إضافة سريعة" else "Quick floor presets")
-                                QuickChips(listOf("GF", "P1", "F1", "F2")) { code ->
+                                },
+                                onAdd = { code, displayName ->
                                     if (activeParentId != null) scope.launch {
-                                        repository.addFloor(
-                                            FloorEntity(
+                                        runCatching {
+                                            repository.addFloor(FloorEntity(
                                                 uid(),
                                                 if (activeParentType == "TOWER") activeParentId else null,
                                                 if (activeParentType == "SERVICE_AREA") activeParentId else null,
-                                                code,
-                                                when (code) {
-                                                    "GF" -> "Ground Floor"
-                                                    "P1" -> "Podium 1"
-                                                    else -> "Floor $code"
-                                                }
-                                            )
-                                        )
+                                                code.trim().uppercase(),
+                                                displayName.trim()
+                                            ))
+                                        }.onSuccess { operationMessage = if (arabic) "تمت إضافة الطابق" else "Floor added" }
+                                            .onFailure { operationMessage = if (arabic) "تعذرت الإضافة؛ تحقق من عدم تكرار الرمز." else "Could not add floor; check for a duplicate code." }
                                     }
-                                }
-                            }
-                            item {
-                                var custom by remember { mutableStateOf("") }
-                                OutlinedTextField(
-                                    custom, { custom = it }, Modifier.fillMaxWidth(),
-                                    label = { Text("Custom floor code") }, singleLine = true
-                                )
-                                Button(
-                                    onClick = {
-                                        if (activeParentId != null && custom.isNotBlank()) scope.launch {
-                                            repository.addFloor(
-                                                FloorEntity(
-                                                    uid(),
-                                                    if (activeParentType == "TOWER") activeParentId else null,
-                                                    if (activeParentType == "SERVICE_AREA") activeParentId else null,
-                                                    custom.trim().uppercase(),
-                                                    custom.trim()
-                                                )
-                                            )
-                                            custom = ""
-                                        }
-                                    },
-                                    enabled = activeParentId != null && custom.isNotBlank(),
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                ) { Text("Add floor") }
-                            }
+                                },
+                                feedback = operationMessage
+                            )
                         }
 
-                        Screen.APARTMENTS -> {
-                            item {
-                                ContextLine(
-                                    if (arabic) "الطابق المحدد" else "Selected floor",
-                                    floors.firstOrNull { it.id == activeFloorId }?.displayName ?: "—"
-                                )
-                                SectionHeading(if (arabic) "الشقق" else "Apartments")
-                            }
-                            items(apartments, key = { it.id }) { apartment ->
-                                SelectRow("Apartment ${apartment.unitNumber}", activeApartmentId == apartment.id) {
+                        Screen.APARTMENTS -> item {
+                            ApartmentSelectionScreen(
+                                floorName = floors.firstOrNull { it.id == activeFloorId }?.displayName,
+                                apartments = apartments,
+                                activeApartmentId = activeApartmentId,
+                                arabic = arabic,
+                                onSelect = { apartment ->
                                     saveState { it.copy(activeApartmentId = apartment.id) }
                                     navigate(Screen.HVAC)
-                                }
-                            }
-                            item {
-                                var number by remember { mutableStateOf("") }
-                                OutlinedTextField(
-                                    number, { number = it }, Modifier.fillMaxWidth(),
-                                    label = { Text("Apartment number") }, singleLine = true
-                                )
-                                Button(
-                                    onClick = {
-                                        if (activeFloorId != null && number.isNotBlank()) scope.launch {
-                                            repository.addApartment(ApartmentEntity(uid(), activeFloorId, number.trim()))
-                                            number = ""
-                                        }
-                                    },
-                                    enabled = activeFloorId != null && number.isNotBlank(),
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                ) { Text("Add apartment") }
-                            }
+                                },
+                                onAdd = { number ->
+                                    if (activeFloorId != null) scope.launch {
+                                        runCatching { repository.addApartment(ApartmentEntity(uid(), activeFloorId, number.trim())) }
+                                            .onSuccess { operationMessage = if (arabic) "تمت إضافة الشقة" else "Apartment added" }
+                                            .onFailure { operationMessage = if (arabic) "تعذرت الإضافة؛ تحقق من رقم الشقة." else "Could not add apartment; check the unit number." }
+                                    }
+                                },
+                                feedback = operationMessage
+                            )
                         }
 
-                        Screen.HVAC -> {
-                            item {
-                                ContextLine(
-                                    if (arabic) "الشقة النشطة" else "Active apartment",
-                                    activeApartmentLabel ?: if (activeApartmentId == null) "—" else if (arabic) "جارٍ تحميل الشقة..." else "Loading apartment…"
-                                )
-                                SectionHeading(if (arabic) "أعمال HVAC" else "HVAC works")
-                                QuickChips(listOf("FCU", "Chilled Water Piping", "Valve Package", "Testing")) { title ->
-                                    if (activeApartmentId == null) {
-                                        operationMessage = if (arabic) "اختر شقة أولاً قبل إضافة العمل." else "Select an apartment before adding work."
-                                    } else scope.launch {
+                        Screen.HVAC -> item {
+                            ApartmentHvacWorksScreen(
+                                apartmentLabel = activeApartmentLabel,
+                                apartmentSelected = activeApartmentId != null,
+                                tasks = tasks,
+                                arabic = arabic,
+                                feedback = operationMessage,
+                                onAddTask = { title ->
+                                    val apartmentId = activeApartmentId
+                                    if (apartmentId != null) scope.launch {
                                         runCatching {
-                                            repository.addTask(HvacWorkTaskEntity(
-                                                uid(), activeApartmentId, title,
-                                                title.uppercase().replace(" ", "_"),
-                                                scheduledDate = today
-                                            ))
-                                        }.onSuccess {
-                                            operationMessage = if (arabic) "تمت إضافة: $title" else "Added: $title"
-                                        }.onFailure {
-                                            operationMessage = if (arabic) "تعذرت الإضافة؛ تحقق من عدم تكرار العمل." else "Could not add task; check for a duplicate."
-                                        }
+                                            repository.addTask(HvacWorkTaskEntity(uid(), apartmentId, title.trim(), title.trim().uppercase().replace(" ", "_"), scheduledDate = today))
+                                        }.onSuccess { operationMessage = if (arabic) "تمت إضافة العمل: $title" else "Added task: $title" }
+                                            .onFailure { operationMessage = if (arabic) "تعذرت الإضافة؛ تحقق من عدم تكرار العمل." else "Could not add task; check for a duplicate." }
+                                    }
+                                },
+                                onAdvance = { task ->
+                                    scope.launch {
+                                        runCatching { repository.updateTaskStatus(task.id, HvacTaskStatus.next(task.status)) }
+                                            .onFailure { operationMessage = if (arabic) "تعذر تحديث حالة العمل." else "Could not update task status." }
                                     }
                                 }
-                                if (!operationMessage.isNullOrBlank()) {
-                                    Text(operationMessage!!, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                            item {
-                                var custom by remember { mutableStateOf("") }
-                                OutlinedTextField(
-                                    custom, { custom = it }, Modifier.fillMaxWidth(),
-                                    label = { Text(if (arabic) "اسم العمل المخصص" else "Custom task") }, singleLine = true
-                                )
-                                Button(
-                                    onClick = {
-                                        if (activeApartmentId != null && custom.isNotBlank()) scope.launch {
-                                            runCatching {
-                                                repository.addTask(HvacWorkTaskEntity(
-                                                    uid(), activeApartmentId, custom.trim(),
-                                                    custom.trim().uppercase().replace(" ", "_"),
-                                                    scheduledDate = today
-                                                ))
-                                            }.onSuccess {
-                                                operationMessage = if (arabic) "تم حفظ العمل" else "Task saved"
-                                                custom = ""
-                                            }.onFailure {
-                                                operationMessage = if (arabic) "تعذر الحفظ؛ تحقق من البيانات." else "Save failed; check the entered data."
-                                            }
-                                        }
-                                    },
-                                    enabled = activeApartmentId != null && custom.isNotBlank(),
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                ) { Text(if (arabic) "إضافة العمل" else "Add task") }
-                            }
-                            items(tasks, key = { it.id }) { task ->
-                                TaskRow(task, arabic) {
-                                    scope.launch { repository.updateTaskStatus(task.id, HvacTaskStatus.next(task.status)) }
-                                }
-                            }
+                            )
                         }
 
                         Screen.ATTENDANCE -> item {
@@ -437,6 +317,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                 arabic = arabic,
                                 feedback = operationMessage,
                                 tasks = tasks,
+                                workerWorkLog = workerWorkLog,
                                 siteSelected = activeSiteId != null,
                                 onAddWorker = { name, code ->
                                     if (activeSiteId != null) scope.launch {
@@ -455,6 +336,9 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                     }
                                 }
                             )
+                        }
+                        Screen.TOWER_SUMMARY -> item {
+                            TowerSummaryScreen(towerSummaries, activeSiteName, arabic)
                         }
                         Screen.REPORTS -> item {
                             DailyReportScreen(workers, attendance, tasks, arabic)
@@ -488,8 +372,9 @@ private fun DashboardScreen(
     onOpen: (Screen) -> Unit,
     onAdvanceTask: (HvacWorkTaskEntity) -> Unit
 ) {
-    val dateLabel = remember {
-        LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, dd MMM", Locale.ENGLISH))
+    val dateLabel = remember(arabic) {
+        val locale = if (arabic) Locale("ar") else Locale.ENGLISH
+        LocalDate.now().format(DateTimeFormatter.ofPattern(if (arabic) "EEEE، dd MMMM" else "EEE, dd MMM", locale))
     }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -513,11 +398,11 @@ private fun DashboardScreen(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = SiteLeadColors.InfoContainer,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.size(48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Business, contentDescription = null, tint = SiteLeadColors.OnInfoContainer)
+                        Icon(Icons.Default.Business, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -574,7 +459,7 @@ private fun DashboardScreen(
                     progress = stats.progressPercent / 100f,
                     modifier = Modifier.fillMaxWidth().height(8.dp),
                     color = SiteLeadColors.Primary,
-                    trackColor = SiteLeadColors.SurfaceHigh
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
                 )
                 Text(
                     if (stats.totalTasksToday == 0) {
@@ -794,13 +679,13 @@ private fun EntryCard(
 }
 
 @Composable
-private fun TaskRow(task: HvacWorkTaskEntity, arabic: Boolean = false, onAdvance: () -> Unit) {
+internal fun TaskRow(task: HvacWorkTaskEntity, arabic: Boolean = false, onAdvance: () -> Unit) {
     val (label, tint, container) = when (task.status) {
-        HvacTaskStatus.PENDING -> Triple(if (arabic) "لم يبدأ" else "Not Started", SiteLeadColors.OnSurfaceVariant, SiteLeadColors.SurfaceLow)
-        HvacTaskStatus.IN_PROGRESS -> Triple(if (arabic) "قيد التنفيذ" else "Active", SiteLeadColors.OnInfoContainer, SiteLeadColors.InfoContainer)
-        HvacTaskStatus.ON_HOLD -> Triple(if (arabic) "متوقف" else "Hold", SiteLeadColors.OnWarningContainer, SiteLeadColors.WarningContainer)
-        HvacTaskStatus.COMPLETED -> Triple(if (arabic) "مكتمل" else "Done", SiteLeadColors.OnSuccessContainer, SiteLeadColors.SuccessContainer)
-        else -> Triple(task.status, SiteLeadColors.OnSurfaceVariant, SiteLeadColors.SurfaceLow)
+        HvacTaskStatus.PENDING -> Triple(if (arabic) "لم يبدأ" else "Not Started", MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
+        HvacTaskStatus.IN_PROGRESS -> Triple(if (arabic) "قيد التنفيذ" else "Active", MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primaryContainer)
+        HvacTaskStatus.ON_HOLD -> Triple(if (arabic) "متوقف" else "On Hold", MaterialTheme.colorScheme.onTertiaryContainer, MaterialTheme.colorScheme.tertiaryContainer)
+        HvacTaskStatus.COMPLETED -> Triple(if (arabic) "مكتمل" else "Done", MaterialTheme.colorScheme.onSecondaryContainer, MaterialTheme.colorScheme.secondaryContainer)
+        else -> Triple(task.status, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
     }
     Card(
         modifier = Modifier.fillMaxWidth(),

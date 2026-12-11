@@ -24,3 +24,7 @@ The singleton `app_state` row persists active site, parent kind/id, floor and ap
 - applicationId remains `com.example.sitelead`.
 - Release signing uses the permanent configured keystore only; no debug-signing fallback.
 - Room schemas are committed under `app/schemas/com.example.sitelead.data.AppDatabase/`.
+
+## Read-only operational summaries
+- Tower summary and assigned-worker work-log screens are projections over existing Room tables. Their DAO queries are read-only and do not add or modify entities, columns, migrations, database version, or exported schema.
+- Excel workbook import and export remain explicitly unavailable until real parsing/validation or file-generation flows are implemented.

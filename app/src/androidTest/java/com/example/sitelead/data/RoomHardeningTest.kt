@@ -47,6 +47,16 @@ class RoomHardeningTest{
    upgraded.appState().save(AppStateEntity(activeSiteId="legacy"));assertEquals("legacy",upgraded.appState().get()?.activeSiteId)
   }finally{upgraded.close();context.deleteDatabase(name)}
  }
+ @Test fun towerSummaryAndWorkerWorkLogAreReadOnlyRoomProjections()=runBlocking{
+  db.site().insert(SiteEntity("s","Site","S"));db.tower().insert(TowerEntity("t","s","Tower","T"))
+  db.floor().insert(FloorEntity("f","t",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("a","f","101"))
+  db.worker().insert(WorkerEntity("w","s","W1","Worker"))
+  db.task().insert(HvacWorkTaskEntity("task","a","FCU","FCU",status=HvacTaskStatus.COMPLETED,scheduledDate=20000L,assignedWorkerId="w"))
+  val tower=db.tower().summaries("s").first().single()
+  assertEquals(1,tower.floorCount);assertEquals(1,tower.apartmentCount);assertEquals(1,tower.taskCount);assertEquals(1,tower.completedTaskCount)
+  val log=db.worker().workLogForSite("s").first().single()
+  assertEquals("Worker",log.workerName);assertEquals("101",log.apartmentNumber);assertEquals("FCU",log.taskTitle)
+ }
  @Test fun hvacCompletionUpdatesDashboardAndCanReopen()=runBlocking{
   db.site().insert(SiteEntity("s","Site","S"));db.tower().insert(TowerEntity("t","s","Tower","T"));db.floor().insert(FloorEntity("f","t",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("a","f","101"))
   val repo=RoomSiteleaderRepository(db);val day=LocalDate.now().toEpochDay()

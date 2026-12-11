@@ -37,12 +37,45 @@ data class AttendanceRecordEntity(@PrimaryKey val id:String,val workerId:String,
 @Entity(tableName="app_state")
 data class AppStateEntity(@PrimaryKey val id:Int=1,val activeSiteId:String?=null,val activeParentId:String?=null,val activeParentType:String?=null,val activeFloorId:String?=null,val activeApartmentId:String?=null)
 
+data class TowerSummaryRow(
+ val id:String,val name:String,val code:String,val floorCount:Int,
+ val apartmentCount:Int,val taskCount:Int,val completedTaskCount:Int,val onHoldTaskCount:Int
+)
+data class WorkerWorkLogRow(
+ val taskId:String,val workerId:String,val workerName:String,val employeeCode:String,
+ val taskTitle:String,val taskStatus:String,val apartmentNumber:String,val scheduledDate:Long
+)
+
 @Dao interface SiteDao { @Query("SELECT * FROM sites ORDER BY name") fun all():Flow<List<SiteEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:SiteEntity) }
-@Dao interface TowerDao { @Query("SELECT * FROM towers WHERE siteId=:id ORDER BY name") fun forSite(id:String):Flow<List<TowerEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:TowerEntity) }
+@Dao interface TowerDao {
+ @Query("SELECT * FROM towers WHERE siteId=:id ORDER BY name") fun forSite(id:String):Flow<List<TowerEntity>>
+ @Query("""SELECT t.id AS id,t.name AS name,t.code AS code,
+  (SELECT COUNT(*) FROM floors f WHERE f.towerId=t.id) AS floorCount,
+  (SELECT COUNT(*) FROM apartments a INNER JOIN floors f ON f.id=a.floorId WHERE f.towerId=t.id) AS apartmentCount,
+  (SELECT COUNT(*) FROM hvac_work_tasks task INNER JOIN apartments a ON a.id=task.apartmentId INNER JOIN floors f ON f.id=a.floorId WHERE f.towerId=t.id) AS taskCount,
+  (SELECT COUNT(*) FROM hvac_work_tasks task INNER JOIN apartments a ON a.id=task.apartmentId INNER JOIN floors f ON f.id=a.floorId WHERE f.towerId=t.id AND task.status='COMPLETED') AS completedTaskCount,
+  (SELECT COUNT(*) FROM hvac_work_tasks task INNER JOIN apartments a ON a.id=task.apartmentId INNER JOIN floors f ON f.id=a.floorId WHERE f.towerId=t.id AND task.status='ON_HOLD') AS onHoldTaskCount
+  FROM towers t WHERE t.siteId=:siteId ORDER BY t.name""")
+ fun summaries(siteId:String):Flow<List<TowerSummaryRow>>
+ @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:TowerEntity)
+}
 @Dao interface ServiceAreaDao { @Query("SELECT * FROM service_areas WHERE siteId=:id ORDER BY name") fun forSite(id:String):Flow<List<ServiceAreaEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:ServiceAreaEntity) }
 @Dao interface FloorDao { @Query("SELECT * FROM floors WHERE towerId=:id OR serviceAreaId=:id ORDER BY floorCode") fun forParent(id:String):Flow<List<FloorEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:FloorEntity) }
 @Dao interface ApartmentDao { @Query("SELECT * FROM apartments WHERE floorId=:id ORDER BY unitNumber") fun forFloor(id:String):Flow<List<ApartmentEntity>>; @Query("SELECT * FROM apartments WHERE id=:id") fun byId(id:String):Flow<ApartmentEntity?>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:ApartmentEntity) }
-@Dao interface WorkerDao { @Query("SELECT * FROM workers WHERE siteId=:id ORDER BY fullName") fun forSite(id:String):Flow<List<WorkerEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:WorkerEntity) }
+@Dao interface WorkerDao {
+ @Query("SELECT * FROM workers WHERE siteId=:id ORDER BY fullName") fun forSite(id:String):Flow<List<WorkerEntity>>
+ @Query("""SELECT task.id AS taskId,worker.id AS workerId,worker.fullName AS workerName,
+  worker.employeeCode AS employeeCode,task.title AS taskTitle,task.status AS taskStatus,
+  apartment.unitNumber AS apartmentNumber,task.scheduledDate AS scheduledDate
+  FROM hvac_work_tasks task
+  INNER JOIN workers worker ON worker.id=task.assignedWorkerId
+  INNER JOIN apartments apartment ON apartment.id=task.apartmentId
+  INNER JOIN floors floor ON floor.id=apartment.floorId
+  WHERE worker.siteId=:siteId
+  ORDER BY task.scheduledDate DESC,worker.fullName,apartment.unitNumber""")
+ fun workLogForSite(siteId:String):Flow<List<WorkerWorkLogRow>>
+ @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:WorkerEntity)
+}
 @Dao interface TaskDao {
  @Query("SELECT * FROM hvac_work_tasks WHERE apartmentId=:id ORDER BY scheduledDate,taskCode") fun forApartment(id:String):Flow<List<HvacWorkTaskEntity>>
  @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:HvacWorkTaskEntity)
@@ -69,7 +102,7 @@ abstract class AppDatabase:RoomDatabase(){
 sealed interface AttendanceInsertResult{data object Saved:AttendanceInsertResult;data object DuplicateWorkerDay:AttendanceInsertResult}
 interface SiteleaderRepository{
  fun observeDashboard(day:Long):Flow<DashboardStats>; fun observeSites():Flow<List<SiteEntity>>
- fun observeTowers(site:String):Flow<List<TowerEntity>>; fun observeServiceAreas(site:String):Flow<List<ServiceAreaEntity>>
+ fun observeTowers(site:String):Flow<List<TowerEntity>>; fun observeTowerSummaries(site:String):Flow<List<TowerSummaryRow>>; fun observeWorkerWorkLog(site:String):Flow<List<WorkerWorkLogRow>>; fun observeServiceAreas(site:String):Flow<List<ServiceAreaEntity>>
  fun observeFloors(parent:String):Flow<List<FloorEntity>>; fun observeApartments(floor:String):Flow<List<ApartmentEntity>>
  fun observeWorkers(site:String):Flow<List<WorkerEntity>>; fun observeAttendance(site:String,date:Long):Flow<List<AttendanceRecordEntity>>; fun observeApartment(id:String):Flow<ApartmentEntity?>
  fun observeTasks(apartment:String):Flow<List<HvacWorkTaskEntity>>; fun observeAppState():Flow<AppStateEntity?>
@@ -80,7 +113,7 @@ interface SiteleaderRepository{
 }
 class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository{
  override fun observeDashboard(day:Long)=db.dashboard().stats(day); override fun observeSites()=db.site().all()
- override fun observeTowers(site:String)=db.tower().forSite(site); override fun observeServiceAreas(site:String)=db.serviceArea().forSite(site)
+ override fun observeTowers(site:String)=db.tower().forSite(site); override fun observeTowerSummaries(site:String)=db.tower().summaries(site); override fun observeWorkerWorkLog(site:String)=db.worker().workLogForSite(site); override fun observeServiceAreas(site:String)=db.serviceArea().forSite(site)
  override fun observeFloors(parent:String)=db.floor().forParent(parent); override fun observeApartments(floor:String)=db.apartment().forFloor(floor)
  override fun observeWorkers(site:String)=db.worker().forSite(site); override fun observeAttendance(site:String,date:Long)=db.attendance().forDay(site,date); override fun observeApartment(id:String)=db.apartment().byId(id)
  override fun observeTasks(apartment:String)=db.task().forApartment(apartment); override fun observeAppState()=db.appState().observe()

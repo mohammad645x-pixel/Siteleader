@@ -15,6 +15,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.sitelead.data.*
 
+private fun attendanceStatusLabel(status: String, arabic: Boolean): String = when (status) {
+    AttendanceStatus.PRESENT -> if (arabic) "حاضر" else "Present"
+    AttendanceStatus.ABSENT -> if (arabic) "غائب" else "Absent"
+    AttendanceStatus.LATE -> if (arabic) "متأخر" else "Late"
+    AttendanceStatus.LEAVE -> if (arabic) "إجازة" else "Leave"
+    else -> status
+}
+
+private fun taskStatusLabel(status: String, arabic: Boolean): String = when (status) {
+    HvacTaskStatus.PENDING -> if (arabic) "لم يبدأ" else "Not Started"
+    HvacTaskStatus.IN_PROGRESS -> if (arabic) "قيد التنفيذ" else "In Progress"
+    HvacTaskStatus.ON_HOLD -> if (arabic) "متوقف" else "On Hold"
+    HvacTaskStatus.COMPLETED -> if (arabic) "مكتمل" else "Completed"
+    else -> status
+}
+
 @Composable
 internal fun AttendanceScreen(
     workers: List<WorkerEntity>,
@@ -22,6 +38,7 @@ internal fun AttendanceScreen(
     arabic: Boolean,
     feedback: String?,
     tasks: List<HvacWorkTaskEntity>,
+    workerWorkLog: List<WorkerWorkLogRow>,
     siteSelected: Boolean,
     onAddWorker: (String, String) -> Unit,
     onMark: (WorkerEntity, String) -> Unit
@@ -62,7 +79,7 @@ internal fun AttendanceScreen(
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(worker.fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "${worker.employeeCode} · ${currentStatus ?: if (arabic) "لم يسجل بعد" else "Not marked"}",
+                        "${worker.employeeCode} · ${currentStatus?.let { attendanceStatusLabel(it, arabic) } ?: if (arabic) "لم يسجل بعد" else "Not marked"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -96,17 +113,17 @@ internal fun AttendanceScreen(
             enabled = siteSelected && name.isNotBlank() && code.isNotBlank(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
         ) { Text(if (arabic) "حفظ العامل" else "Save worker") }
-        Text(if (arabic) "سجل العمل للشقة النشطة" else "Work log for active apartment", style = MaterialTheme.typography.titleLarge)
-        if (tasks.isEmpty()) {
-            Text(if (arabic) "لا توجد مهام مسجلة للشقة النشطة." else "No work tasks are recorded for the active apartment.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (arabic) "سجل إسناد الأعمال للعمال" else "Worker Assignment & Work Log", style = MaterialTheme.typography.titleLarge)
+        if (workerWorkLog.isEmpty()) {
+            Text(if (arabic) "لا توجد أعمال مسندة إلى عمال هذا الموقع بعد." else "No work tasks are assigned to workers at this site yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            tasks.forEach { task ->
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            workerWorkLog.forEach { entry ->
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(task.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        val assignedName = workers.firstOrNull { it.id == task.assignedWorkerId }?.fullName
+                        Text(entry.taskTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text("${entry.workerName} · ${entry.employeeCode}", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "${if (arabic) "المسند إليه" else "Assigned to"}: ${assignedName ?: if (arabic) "غير مسند" else "Unassigned"} · ${task.status}",
+                            "${if (arabic) "الشقة" else "Apartment"} ${entry.apartmentNumber} · ${taskStatusLabel(entry.taskStatus, arabic)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -160,7 +177,7 @@ internal fun DailyReportScreen(
                 ) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(worker?.fullName ?: record.workerId, modifier = Modifier.weight(1f))
-                        Text(record.status, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                        Text(attendanceStatusLabel(record.status, arabic), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
