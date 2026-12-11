@@ -93,6 +93,8 @@ class RoomHardeningTest{
  @Test fun apartmentProgressAndTowerSummaryUseTheSameAllDateRoomTasks()=runBlocking{
   db.site().insert(SiteEntity("s","Site","S"));db.tower().insert(TowerEntity("t","s","Tower","T"))
   db.floor().insert(FloorEntity("f","t",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("a","f","101"))
+  db.tower().insert(TowerEntity("t2","s","Tower Two","T2"));db.floor().insert(FloorEntity("f2","t2",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("a2","f2","102"))
+  db.site().insert(SiteEntity("other","Other Site","O"));db.tower().insert(TowerEntity("to","other","Other Tower","TO"));db.floor().insert(FloorEntity("fo","to",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("ao","fo","901"))
   repeat(4){index->
    db.task().insert(HvacWorkTaskEntity(
     id="task-$index",apartmentId="a",title="Task $index",taskCode="TASK_$index",
@@ -110,8 +112,12 @@ class RoomHardeningTest{
 
   // The dashboard query is deliberately day-scoped; this proves why it cannot
   // be mixed with the all-date apartment and tower progress counters.
+  db.task().insert(HvacWorkTaskEntity("task-other-apartment","a2","Duct","DUCT",status=HvacTaskStatus.COMPLETED,scheduledDate=20_000L))
+  db.task().insert(HvacWorkTaskEntity("task-other-apartment-2","a2","Testing","TEST",scheduledDate=20_000L))
+  db.task().insert(HvacWorkTaskEntity("task-other-site","ao","Other","OTHER",scheduledDate=20_000L))
   val anotherDay=db.dashboard().stats("s",20_001L).first()
   assertEquals(0,anotherDay.completedTasksToday);assertEquals(0,anotherDay.totalTasksToday)
+  assertEquals(6,anotherDay.totalTaskCount);assertEquals(2,anotherDay.completedTaskCount)
  }
 
  @Test fun savedProjectContextIsRestoredAndValidatedAgainstRoomHierarchy()=runBlocking{
