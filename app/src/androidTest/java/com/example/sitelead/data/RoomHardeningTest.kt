@@ -25,6 +25,8 @@ class RoomHardeningTest{
   val a=AttendanceRecordEntity("a1","w","s",20000L,AttendanceStatus.PRESENT)
   assertEquals(AttendanceInsertResult.Saved,repo.addAttendance(a));assertEquals(AttendanceInsertResult.DuplicateWorkerDay,repo.addAttendance(a.copy(id="a2",status=AttendanceStatus.LATE)))
   assertEquals(1,db.openHelper.readableDatabase.query("SELECT * FROM attendance_records").count)
+  repo.updateAttendanceStatus("w",20000L,AttendanceStatus.LATE)
+  assertEquals(AttendanceStatus.LATE,db.attendance().forDay("s",20000L).first().single().status)
  }
  @Test fun floorRequiresExactlyOneParentAtRepositoryAndDatabase()=runBlocking{
   db.site().insert(SiteEntity("s","Site","S"));db.tower().insert(TowerEntity("t","s","Tower","T"));val repo=RoomSiteleaderRepository(db)
