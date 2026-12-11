@@ -97,6 +97,7 @@ data class WorkerWorkLogRow(
  @Query("""SELECT EXISTS(SELECT 1 FROM task_worker_assignments assignment INNER JOIN hvac_work_tasks task ON task.id=assignment.taskId WHERE assignment.workerId=:workerId AND assignment.taskId!=:taskId AND task.status IN ('PENDING','IN_PROGRESS','ON_HOLD'))""")
  suspend fun hasOtherUnfinishedTask(workerId:String,taskId:String):Boolean
  @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun insert(v:TaskWorkerAssignmentEntity):Long
+ @Query("SELECT COUNT(*) FROM task_worker_assignments assignment INNER JOIN hvac_work_tasks task ON task.id=assignment.taskId WHERE assignment.workerId=:workerId AND task.status IN ('PENDING','IN_PROGRESS','ON_HOLD')") suspend fun unfinishedAssignmentCount(workerId:String):Int
  @Query("""DELETE FROM task_worker_assignments WHERE taskId=:taskId AND workerId=:workerId AND EXISTS(SELECT 1 FROM hvac_work_tasks task INNER JOIN apartments apartment ON apartment.id=task.apartmentId INNER JOIN floors floor ON floor.id=apartment.floorId LEFT JOIN towers tower ON tower.id=floor.towerId LEFT JOIN service_areas area ON area.id=floor.serviceAreaId WHERE task.id=:taskId AND (tower.siteId=:siteId OR area.siteId=:siteId))""")
  suspend fun remove(taskId:String,workerId:String,siteId:String):Int
  @Query("""DELETE FROM task_worker_assignments WHERE taskId=:taskId AND EXISTS(SELECT 1 FROM hvac_work_tasks task INNER JOIN apartments apartment ON apartment.id=task.apartmentId INNER JOIN floors floor ON floor.id=apartment.floorId LEFT JOIN towers tower ON tower.id=floor.towerId LEFT JOIN service_areas area ON area.id=floor.serviceAreaId WHERE task.id=:taskId AND (tower.siteId=:siteId OR area.siteId=:siteId))""")
@@ -168,7 +169,7 @@ interface SiteleaderRepository{
  suspend fun addSite(v:SiteEntity); suspend fun addTower(v:TowerEntity)
  suspend fun addServiceArea(v:ServiceAreaEntity); suspend fun addFloor(v:FloorEntity); suspend fun addApartment(v:ApartmentEntity)
  suspend fun addWorker(v:WorkerEntity); suspend fun addTask(v:HvacWorkTaskEntity); suspend fun updateTaskStatus(id:String,status:String)
- suspend fun addAttendance(v:AttendanceRecordEntity):AttendanceInsertResult; suspend fun updateAttendanceStatus(workerId:String,date:Long,status:String)
+ suspend fun addAttendance(v:AttendanceRecordEntity):AttendanceInsertResult; suspend fun updateAttendanceStatus(workerId:String,date:Long,status:String):Int
 }
 class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository{
  override fun observeDashboard(siteId:String?,day:Long)=db.dashboard().stats(siteId,day); override fun observeSites()=db.site().all()
@@ -237,7 +238,7 @@ class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository{
  override suspend fun addApartment(v:ApartmentEntity)=db.apartment().insert(v); override suspend fun addWorker(v:WorkerEntity)=db.worker().insert(v)
  override suspend fun addTask(v:HvacWorkTaskEntity){require(v.status in HvacTaskStatus.all){"Unsupported HVAC task status: ${v.status}"};db.task().insert(v)}
  override suspend fun updateTaskStatus(id:String,status:String){require(status in HvacTaskStatus.all){"Unsupported HVAC task status: $status"};db.task().updateStatus(id,status,if(status==HvacTaskStatus.COMPLETED)System.currentTimeMillis() else null)}
- override suspend fun updateAttendanceStatus(workerId:String,date:Long,status:String){require(status in AttendanceStatus.all){"Unsupported attendance status: $status"};db.attendance().updateStatus(workerId,date,status)}
+ override suspend fun updateAttendanceStatus(workerId:String,date:Long,status:String):Int{require(status in AttendanceStatus.all){"Unsupported attendance status: $status"};db.attendance().updateStatus(workerId,date,status);return db.taskAssignments().unfinishedAssignmentCount(workerId)}
  override suspend fun addAttendance(v:AttendanceRecordEntity):AttendanceInsertResult{
   require(v.status in AttendanceStatus.all){"Unsupported attendance status: ${v.status}"}
   try{db.attendance().insert(v);return AttendanceInsertResult.Saved}catch(e:SQLiteConstraintException){
