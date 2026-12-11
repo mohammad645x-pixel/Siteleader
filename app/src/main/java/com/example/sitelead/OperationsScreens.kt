@@ -1,0 +1,201 @@
+package com.example.sitelead
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AssignmentTurnedIn
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.sitelead.data.*
+
+@Composable
+internal fun AttendanceScreen(
+    workers: List<WorkerEntity>,
+    attendance: List<AttendanceRecordEntity>,
+    arabic: Boolean,
+    feedback: String?,
+    onAddWorker: (String, String) -> Unit,
+    onMark: (WorkerEntity, String) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    val statusLabels = listOf(
+        AttendanceStatus.PRESENT to if (arabic) "حاضر" else "Present",
+        AttendanceStatus.ABSENT to if (arabic) "غائب" else "Absent",
+        AttendanceStatus.LATE to if (arabic) "متأخر" else "Late",
+        AttendanceStatus.LEAVE to if (arabic) "إجازة" else "Leave"
+    )
+    val recordsByWorker = attendance.associateBy { it.workerId }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(if (arabic) "حضور اليوم" else "Today's Attendance", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(
+            if (arabic) "${attendance.size} سجلات من أصل ${workers.size} عامل" else "${attendance.size} attendance records · ${workers.size} workers",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium
+        )
+        if (workers.isEmpty()) {
+            Text(
+                if (arabic) "لا يوجد عمال في الموقع الحالي. أضف العامل الأول أدناه." else "No workers are registered for the active site. Add the first worker below.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        workers.forEach { worker ->
+            val currentStatus = recordsByWorker[worker.id]?.status
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(worker.fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "${worker.employeeCode} · ${currentStatus ?: if (arabic) "لم يسجل بعد" else "Not marked"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    statusLabels.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { (status, label) ->
+                                FilterChip(
+                                    selected = currentStatus == status,
+                                    onClick = { onMark(worker, status) },
+                                    label = { Text(label) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalDivider()
+        Text(if (arabic) "إضافة عامل" else "Add Worker", style = MaterialTheme.typography.titleLarge)
+        OutlinedTextField(
+            value = name, onValueChange = { name = it }, modifier = Modifier.fillMaxWidth(),
+            label = { Text(if (arabic) "اسم العامل" else "Worker name") }, singleLine = true
+        )
+        OutlinedTextField(
+            value = code, onValueChange = { code = it }, modifier = Modifier.fillMaxWidth(),
+            label = { Text(if (arabic) "الرقم الوظيفي" else "Employee code") }, singleLine = true
+        )
+        Button(
+            onClick = { onAddWorker(name.trim(), code.trim()); name = ""; code = "" },
+            enabled = name.isNotBlank() && code.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) { Text(if (arabic) "حفظ العامل" else "Save worker") }
+        if (!feedback.isNullOrBlank()) {
+            Text(feedback, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+internal fun DailyReportScreen(
+    workers: List<WorkerEntity>,
+    attendance: List<AttendanceRecordEntity>,
+    tasks: List<HvacWorkTaskEntity>,
+    arabic: Boolean
+) {
+    val present = attendance.count { it.status == AttendanceStatus.PRESENT }
+    val absent = attendance.count { it.status == AttendanceStatus.ABSENT }
+    val late = attendance.count { it.status == AttendanceStatus.LATE }
+    val leave = attendance.count { it.status == AttendanceStatus.LEAVE }
+    val done = tasks.count { it.status == HvacTaskStatus.COMPLETED }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(if (arabic) "التقرير اليومي" else "Daily Progress Report", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(
+            if (arabic) "ملخص مباشر من سجلات اليوم المحفوظة" else "Live summary from saved records for today",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReportMetric(if (arabic) "حاضر" else "Present", present.toString(), Modifier.weight(1f))
+            ReportMetric(if (arabic) "غائب" else "Absent", absent.toString(), Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReportMetric(if (arabic) "متأخر" else "Late", late.toString(), Modifier.weight(1f))
+            ReportMetric(if (arabic) "إجازة" else "Leave", leave.toString(), Modifier.weight(1f))
+        }
+        ReportMetric(if (arabic) "مهام HVAC مكتملة للشقة النشطة" else "Active apartment HVAC tasks completed", "$done / ${tasks.size}", Modifier.fillMaxWidth())
+        Text(if (arabic) "سجل الحضور" else "Attendance details", style = MaterialTheme.typography.titleLarge)
+        if (attendance.isEmpty()) {
+            Text(if (arabic) "لا توجد سجلات حضور محفوظة لهذا اليوم." else "No attendance records saved for today.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            attendance.forEach { record ->
+                val worker = workers.firstOrNull { it.id == record.workerId }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(worker?.fullName ?: record.workerId, modifier = Modifier.weight(1f))
+                        Text(record.status, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        Text(
+            if (arabic) "يعرض التقرير حضور الموقع النشط ومهام الشقة النشطة فقط. لا توجد بيانات تقديرية أو سجلات وهمية." else "This report covers attendance for the active site and HVAC tasks for the active apartment only. No estimated or fabricated records are included.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun ReportMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+internal fun ImportStatusScreen(
+    siteName: String?,
+    siteCount: Int,
+    towerCount: Int,
+    serviceAreaCount: Int,
+    floorCount: Int,
+    apartmentCount: Int,
+    arabic: Boolean
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(if (arabic) "استيراد بيانات المشروع" else "Excel Project Import", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(if (arabic) "بيانات المشروع الحالية" else "Current live project data", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${if (arabic) "الموقع النشط" else "Active site"}: ${siteName ?: "—"}")
+        ReportMetric(if (arabic) "المواقع" else "Sites", siteCount.toString(), Modifier.fillMaxWidth())
+        ReportMetric(if (arabic) "الأبراج" else "Towers", towerCount.toString(), Modifier.fillMaxWidth())
+        ReportMetric(if (arabic) "مناطق الخدمات" else "Service areas", serviceAreaCount.toString(), Modifier.fillMaxWidth())
+        ReportMetric(if (arabic) "الطوابق" else "Floors", floorCount.toString(), Modifier.fillMaxWidth())
+        ReportMetric(if (arabic) "الشقق" else "Apartments", apartmentCount.toString(), Modifier.fillMaxWidth())
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (arabic) "الاستيراد لم يُفعّل بعد" else "Workbook import is not enabled yet", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (arabic) "لن نكتب في قاعدة البيانات قبل تنفيذ معاينة فعلية للأعمدة والتحقق من التكرارات واستيراد ذري يحافظ على تقدم العمل الحالي. هذه الشاشة تعرض بيانات Room الحية فقط ولا تدّعي استيراد ملف." else "The app will not write workbook data until column preview, duplicate validation, and an atomic import that preserves existing work progress are implemented. This screen currently displays live Room data only and does not claim that a file was imported.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+    }
+}
