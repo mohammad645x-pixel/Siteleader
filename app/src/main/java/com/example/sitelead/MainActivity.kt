@@ -376,8 +376,14 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                         runCatching {
                                             if (attendance.any { it.workerId == worker.id }) repository.updateAttendanceStatus(worker.id, today, status)
                                             else repository.addAttendance(AttendanceRecordEntity(uid(), worker.id, activeSiteId, today, status))
-                                        }.onSuccess { operationMessage = if (arabic) "تم تحديث الحضور" else "Attendance updated" }
-                                            .onFailure { operationMessage = if (arabic) "تعذر تحديث الحضور" else "Attendance update failed" }
+                                        }.onSuccess { affectedAssignments ->
+                                            operationMessage = if (affectedAssignments > 0) {
+                                                if (arabic) "تم تحديث الحضور، لكن العامل لديه $affectedAssignments مهام غير مكتملة مسندة إليه. لم تُحذف الإسنادات تلقائياً؛ راجعها قبل متابعة العمل."
+                                                else "Attendance updated. This worker still has $affectedAssignments unfinished assigned task(s). Assignments were retained; review them before continuing."
+                                            } else {
+                                                if (arabic) "تم تحديث الحضور" else "Attendance updated"
+                                            }
+                                        }.onFailure { operationMessage = if (arabic) "تعذر تحديث الحضور" else "Attendance update failed" }
                                     }
                                 }
                             )
