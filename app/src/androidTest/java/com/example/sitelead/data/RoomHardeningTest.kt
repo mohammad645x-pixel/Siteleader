@@ -39,7 +39,7 @@ class RoomHardeningTest{
   val name="siteleader-migration-test.db";context.deleteDatabase(name)
   val old=Room.databaseBuilder(context,LegacyV1Database::class.java,name).allowMainThreadQueries().build()
   old.site().insert(SiteEntity("legacy","Legacy Site","LS"));old.worker().insert(WorkerEntity("legacy-worker","legacy","LW1","Legacy Worker"));old.close()
-  val upgraded=Room.databaseBuilder(context,AppDatabase::class.java,name).addMigrations(MIGRATION_1_2,MIGRATION_2_3).addCallback(AppDatabase.CALLBACK).allowMainThreadQueries().build()
+  val upgraded=Room.databaseBuilder(context,AppDatabase::class.java,name).addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4).addCallback(AppDatabase.CALLBACK).allowMainThreadQueries().build()
   try{
    upgraded.openHelper.readableDatabase.query("SELECT name FROM sites WHERE id='legacy'").use{c->assertEquals(true,c.moveToFirst());assertEquals("Legacy Site",c.getString(0))}
    assertEquals(1,upgraded.openHelper.readableDatabase.query("SELECT * FROM workers WHERE id='legacy-worker'").count)
@@ -51,10 +51,11 @@ class RoomHardeningTest{
   db.site().insert(SiteEntity("s","Site","S"));db.tower().insert(TowerEntity("t","s","Tower","T"))
   db.floor().insert(FloorEntity("f","t",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("a","f","101"))
   db.worker().insert(WorkerEntity("w","s","W1","Worker"))
-  db.task().insert(HvacWorkTaskEntity("task","a","FCU","FCU",status=HvacTaskStatus.COMPLETED,scheduledDate=20000L,assignedWorkerId="w"))
+  db.task().insert(HvacWorkTaskEntity("task","a","FCU","FCU",status=HvacTaskStatus.COMPLETED,scheduledDate=20000L,))
+  db.taskAssignments().insert(TaskWorkerAssignmentEntity("task","w",1L))
   val tower=db.tower().summaries("s").first().single()
   assertEquals(1,tower.floorCount);assertEquals(1,tower.apartmentCount);assertEquals(1,tower.taskCount);assertEquals(1,tower.completedTaskCount)
-  val log=db.worker().workLogForSite("s").first().single()
+  val log=db.taskAssignments().workLogForSite("s").first().single()
   assertEquals("Worker",log.workerName);assertEquals("101",log.apartmentNumber);assertEquals("FCU",log.taskTitle)
  }
  @Test fun apartmentProgressAndTowerSummaryUseTheSameAllDateRoomTasks()=runBlocking{
@@ -77,7 +78,7 @@ class RoomHardeningTest{
 
   // The dashboard query is deliberately day-scoped; this proves why it cannot
   // be mixed with the all-date apartment and tower progress counters.
-  val anotherDay=db.dashboard().stats(20_001L).first()
+  val anotherDay=db.dashboard().stats("s",20_001L).first()
   assertEquals(0,anotherDay.completedTasksToday);assertEquals(0,anotherDay.totalTasksToday)
  }
 
@@ -101,32 +102,50 @@ class RoomHardeningTest{
   assertEquals("s",repaired.activeSiteId);assertEquals("t",repaired.activeParentId)
   assertEquals("f",repaired.activeFloorId);assertEquals(null,repaired.activeApartmentId)
  }
- @Test fun taskAssignmentReassignmentAndUnassignmentAreSiteScopedAndLiveInWorkLog()=runBlocking{
+ @Test fun multipleWorkersAreAllowedOnOneTaskButWorkerCannotHaveTwoUnfinishedTasks()=runBlocking{
   db.site().insert(SiteEntity("s1","Site One","S1"));db.site().insert(SiteEntity("s2","Site Two","S2"))
   db.tower().insert(TowerEntity("t1","s1","Tower One","T1"));db.tower().insert(TowerEntity("t2","s2","Tower Two","T2"))
   db.floor().insert(FloorEntity("f1","t1",null,"GF","Ground"));db.floor().insert(FloorEntity("f2","t2",null,"GF","Ground"))
   db.apartment().insert(ApartmentEntity("a1","f1","101"));db.apartment().insert(ApartmentEntity("a2","f2","201"))
   db.worker().insert(WorkerEntity("w1","s1","W1","Worker One"));db.worker().insert(WorkerEntity("w2","s1","W2","Worker Two"));db.worker().insert(WorkerEntity("w3","s2","W3","Other Site Worker"))
   db.task().insert(HvacWorkTaskEntity("task1","a1","FCU Installation","FCU_INSTALL",scheduledDate=20_000L))
+  db.task().insert(HvacWorkTaskEntity("task2","a2","Testing","TEST",scheduledDate=20_000L))
+  val today=LocalDate.now().toEpochDay()
+  db.attendance().insert(AttendanceRecordEntity("att1","w1","s1",today,AttendanceStatus.PRESENT))
+  db.attendance().insert(AttendanceRecordEntity("att2","w2","s1",today,AttendanceStatus.LATE))
   val repo=RoomSiteleaderRepository(db)
   repo.assignTaskToWorker("task1","w1","s1")
-  var log=db.worker().workLogForSite("s1").first()
-  assertEquals(1,log.size);assertEquals("Worker One",log.single().workerName)
   repo.assignTaskToWorker("task1","w2","s1")
-  log=db.worker().workLogForSite("s1").first()
-  assertEquals(1,log.size);assertEquals("Worker Two",log.single().workerName)
+  assertEquals(2,db.taskAssignments().forTask("task1").first().size)
+  assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("task2","w1","s1")}}
   assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("task1","w3","s1")}}
-  assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("task1","w1","s2")}}
+  repo.unassignTask("task1","w1","s1")
+  assertEquals(listOf("w2"),db.taskAssignments().forTask("task1").first().map{it.workerId})
+  repo.updateAttendanceStatus("w2",today,AttendanceStatus.ABSENT)
+  assertEquals(1,db.taskAssignments().forTask("task1").first().size)
+  assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("task2","w2","s1")}}
   repo.unassignTask("task1","s1")
-  assertEquals(0,db.worker().workLogForSite("s1").first().size)
-  assertEquals(null,db.task().forApartment("a1").first().single().assignedWorkerId)
+  assertEquals(0,db.taskAssignments().forTask("task1").first().size)
+ }
+ @Test fun absentLeaveAndMissingAttendanceCannotBeAssigned()=runBlocking{
+  db.site().insert(SiteEntity("s","Site","S"));db.tower().insert(TowerEntity("t","s","Tower","T"))
+  db.floor().insert(FloorEntity("f","t",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("a","f","101"))
+  db.worker().insert(WorkerEntity("absent","s","A","Absent"));db.worker().insert(WorkerEntity("leave","s","L","On Leave"));db.worker().insert(WorkerEntity("missing","s","M","No Attendance"))
+  db.task().insert(HvacWorkTaskEntity("task","a","FCU","FCU",scheduledDate=LocalDate.now().toEpochDay()))
+  val today=LocalDate.now().toEpochDay()
+  db.attendance().insert(AttendanceRecordEntity("a1","absent","s",today,AttendanceStatus.ABSENT))
+  db.attendance().insert(AttendanceRecordEntity("a2","leave","s",today,AttendanceStatus.LEAVE))
+  val repo=RoomSiteleaderRepository(db)
+  for(worker in listOf("absent","leave","missing")) {
+   assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("task",worker,"s")}}
+  }
  }
  @Test fun hvacCompletionUpdatesDashboardAndCanReopen()=runBlocking{
   db.site().insert(SiteEntity("s","Site","S"));db.tower().insert(TowerEntity("t","s","Tower","T"));db.floor().insert(FloorEntity("f","t",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("a","f","101"))
   val repo=RoomSiteleaderRepository(db);val day=LocalDate.now().toEpochDay()
   repo.addTask(HvacWorkTaskEntity("task","a","FCU","FCU",scheduledDate=day));repo.updateTaskStatus("task",HvacTaskStatus.COMPLETED)
   assertEquals(HvacTaskStatus.COMPLETED,db.task().forApartment("a").first().single().status)
-  assertEquals(100,db.dashboard().stats(day).first().progressPercent)
+  assertEquals(100,db.dashboard().stats("s",day).first().progressPercent)
   repo.updateTaskStatus("task",HvacTaskStatus.PENDING);assertEquals(null,db.task().forApartment("a").first().single().completedAt)
  }
 }
