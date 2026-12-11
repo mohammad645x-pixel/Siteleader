@@ -153,7 +153,7 @@ class RoomHardeningTest{
   assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("task1","w3","s1")}}
   repo.unassignTask("task1","w1","s1")
   assertEquals(listOf("w2"),db.taskAssignments().forTask("task1").first().map{it.workerId})
-  repo.updateAttendanceStatus("w2",today,AttendanceStatus.ABSENT)
+  assertEquals(1,repo.updateAttendanceStatus("w2",today,AttendanceStatus.ABSENT))
   assertEquals(1,db.taskAssignments().forTask("task1").first().size)
   assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("task2","w2","s1")}}
   repo.unassignTask("task1","s1")
