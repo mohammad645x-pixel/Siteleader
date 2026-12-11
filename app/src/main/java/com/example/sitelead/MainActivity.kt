@@ -52,7 +52,7 @@ private enum class Screen(val en: String, val ar: String) {
     HVAC("Apartment HVAC Works", "أعمال التكييف داخل الشقة"),
     ATTENDANCE("Attendance", "الحضور"),
     REPORTS("Daily Report", "التقرير اليومي"),
-    IMPORT("Excel Import", "استيراد Excel"),
+    IMPORT("Excel Status", "حالة Excel"),
     TOWER_SUMMARY("Tower Summary", "ملخص الأبراج")
 }
 
@@ -372,6 +372,7 @@ private fun DashboardScreen(
     onOpen: (Screen) -> Unit,
     onAdvanceTask: (HvacWorkTaskEntity) -> Unit
 ) {
+    val apartmentProgress = TaskProgress.from(tasks)
     val dateLabel = remember(arabic) {
         val locale = if (arabic) Locale("ar") else Locale.ENGLISH
         LocalDate.now().format(DateTimeFormatter.ofPattern(if (arabic) "EEEE، dd MMMM" else "EEE, dd MMM", locale))
@@ -429,8 +430,8 @@ private fun DashboardScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricCard(if (arabic) "حضور اليوم" else "Present Today", stats.workersPresentToday.toString(), Icons.Default.Groups, Modifier.weight(1f))
             MetricCard(
-                if (arabic) "مهام مكتملة" else "Tasks Done",
-                "${stats.completedTasksToday}/${stats.totalTasksToday}",
+                if (arabic) "مهام الشقة" else "Apartment Tasks",
+                "${apartmentProgress.completed}/${apartmentProgress.total}",
                 Icons.Default.AssignmentTurnedIn,
                 Modifier.weight(1f)
             )
@@ -445,28 +446,28 @@ private fun DashboardScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (arabic) "إنجاز اليوم" else "Today's Progress",
+                        if (arabic) "إنجاز الشقة المحددة" else "Selected Apartment Progress",
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        "${stats.progressPercent}%",
+                        "${apartmentProgress.percent}%",
                         style = MaterialTheme.typography.titleLarge.copy(fontFamily = SiteLeadNumberFont),
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
                 LinearProgressIndicator(
-                    progress = stats.progressPercent / 100f,
+                    progress = apartmentProgress.percent / 100f,
                     modifier = Modifier.fillMaxWidth().height(8.dp),
-                    color = SiteLeadColors.Primary,
+                    color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant
                 )
                 Text(
-                    if (stats.totalTasksToday == 0) {
-                        if (arabic) "لا توجد مهام مجدولة لهذا اليوم" else "No tasks scheduled for today"
+                    if (tasks.isEmpty()) {
+                        if (arabic) "لا توجد مهام محفوظة للشقة المحددة" else "No tasks saved for the selected apartment"
                     } else {
-                        if (arabic) "${stats.completedTasksToday} من ${stats.totalTasksToday} مهام مكتملة"
-                        else "${stats.completedTasksToday} of ${stats.totalTasksToday} scheduled tasks completed"
+                        if (arabic) "${apartmentProgress.completed} من ${apartmentProgress.total} مهام مكتملة في الشقة المحددة"
+                        else "${apartmentProgress.completed} of ${apartmentProgress.total} tasks completed in the selected apartment"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -498,6 +499,28 @@ private fun DashboardScreen(
                 Icons.Default.AcUnit,
                 Modifier.weight(1f)
             ) { onOpen(Screen.HVAC) }
+        }
+
+        SectionHeading(if (arabic) "إدارة الموقع" else "Site Operations")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DashboardActionCard(
+                if (arabic) "الحضور وسجل العمل" else "Attendance & Work Log",
+                Icons.Default.Groups,
+                Modifier.weight(1f)
+            ) { onOpen(Screen.ATTENDANCE) }
+            DashboardActionCard(
+                if (arabic) "التقرير اليومي" else "Daily Report",
+                Icons.Default.AssignmentTurnedIn,
+                Modifier.weight(1f)
+            ) { onOpen(Screen.REPORTS) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DashboardActionCard(
+                if (arabic) "حالة Excel" else "Excel Status",
+                Icons.Default.Layers,
+                Modifier.weight(1f)
+            ) { onOpen(Screen.IMPORT) }
+            Spacer(Modifier.weight(1f))
         }
 
         SectionHeading(if (arabic) "أبراج الموقع الحالي" else "Towers in Active Site")

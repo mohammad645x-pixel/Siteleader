@@ -148,11 +148,11 @@ internal fun DailyReportScreen(
     val absent = attendance.count { it.status == AttendanceStatus.ABSENT }
     val late = attendance.count { it.status == AttendanceStatus.LATE }
     val leave = attendance.count { it.status == AttendanceStatus.LEAVE }
-    val done = tasks.count { it.status == HvacTaskStatus.COMPLETED }
+    val taskProgress = TaskProgress.from(tasks)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (arabic) "التقرير اليومي" else "Daily Progress Report", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            if (arabic) "ملخص مباشر من سجلات اليوم المحفوظة" else "Live summary from saved records for today",
+            if (arabic) "الحضور لهذا اليوم وتقدم مهام الشقة النشطة من سجلات Room" else "Today's attendance and active-apartment task progress from Room records",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -163,7 +163,7 @@ internal fun DailyReportScreen(
             ReportMetric(if (arabic) "متأخر" else "Late", late.toString(), Modifier.weight(1f))
             ReportMetric(if (arabic) "إجازة" else "Leave", leave.toString(), Modifier.weight(1f))
         }
-        ReportMetric(if (arabic) "مهام HVAC مكتملة للشقة النشطة" else "Active apartment HVAC tasks completed", "$done / ${tasks.size}", Modifier.fillMaxWidth())
+        ReportMetric(if (arabic) "مهام HVAC المكتملة في الشقة النشطة" else "Active apartment HVAC progress", "${taskProgress.completed} / ${taskProgress.total}", Modifier.fillMaxWidth())
         Text(if (arabic) "سجل الحضور" else "Attendance details", style = MaterialTheme.typography.titleLarge)
         if (attendance.isEmpty()) {
             Text(if (arabic) "لا توجد سجلات حضور محفوظة لهذا اليوم." else "No attendance records saved for today.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -183,7 +183,7 @@ internal fun DailyReportScreen(
             }
         }
         Text(
-            if (arabic) "يعرض التقرير حضور الموقع النشط ومهام الشقة النشطة فقط. لا توجد بيانات تقديرية أو سجلات وهمية." else "This report covers attendance for the active site and HVAC tasks for the active apartment only. No estimated or fabricated records are included.",
+            if (arabic) "الحضور يخص الموقع النشط لهذا اليوم، بينما تقدم HVAC يخص جميع مهام الشقة النشطة بغض النظر عن تاريخ الجدولة. لا توجد بيانات تقديرية أو سجلات وهمية." else "Attendance is scoped to the active site for today. HVAC progress includes all tasks in the active apartment regardless of scheduled date. No estimated or fabricated records are included.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

@@ -18,6 +18,19 @@ object HvacTaskStatus {
 }
 fun LocalDate.toSiteleaderDay():Long=toEpochDay()
 
+/** Progress for one explicitly selected apartment scope; independent of scheduled day. */
+data class TaskProgress(val completed: Int, val total: Int) {
+    val percent: Int get() = if (total == 0) 0 else (completed * 100) / total
+
+    companion object {
+        fun from(tasks: List<HvacWorkTaskEntity>) =
+            TaskProgress(
+                completed = tasks.count { it.status == HvacTaskStatus.COMPLETED },
+                total = tasks.size
+            )
+    }
+}
+
 @Entity(tableName="sites",indices=[Index(value=["code"],unique=true)])
 data class SiteEntity(@PrimaryKey val id:String,val name:String,val code:String)
 @Entity(tableName="towers",foreignKeys=[ForeignKey(entity=SiteEntity::class,parentColumns=["id"],childColumns=["siteId"],onDelete=ForeignKey.CASCADE)],indices=[Index("siteId"),Index(value=["siteId","code"],unique=true)])

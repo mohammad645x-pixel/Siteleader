@@ -57,6 +57,30 @@ class RoomHardeningTest{
   val log=db.worker().workLogForSite("s").first().single()
   assertEquals("Worker",log.workerName);assertEquals("101",log.apartmentNumber);assertEquals("FCU",log.taskTitle)
  }
+ @Test fun apartmentProgressAndTowerSummaryUseTheSameAllDateRoomTasks()=runBlocking{
+  db.site().insert(SiteEntity("s","Site","S"));db.tower().insert(TowerEntity("t","s","Tower","T"))
+  db.floor().insert(FloorEntity("f","t",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("a","f","101"))
+  repeat(4){index->
+   db.task().insert(HvacWorkTaskEntity(
+    id="task-$index",apartmentId="a",title="Task $index",taskCode="TASK_$index",
+    status=if(index==0) HvacTaskStatus.COMPLETED else HvacTaskStatus.PENDING,
+    scheduledDate=20_000L
+   ))
+  }
+
+  val apartmentTasks=db.task().forApartment("a").first()
+  val apartmentProgress=TaskProgress.from(apartmentTasks)
+  val tower=db.tower().summaries("s").first().single()
+  assertEquals(1,apartmentProgress.completed);assertEquals(4,apartmentProgress.total)
+  assertEquals(apartmentProgress.completed,tower.completedTaskCount)
+  assertEquals(apartmentProgress.total,tower.taskCount)
+
+  // The dashboard query is deliberately day-scoped; this proves why it cannot
+  // be mixed with the all-date apartment and tower progress counters.
+  val anotherDay=db.dashboard().stats(20_001L).first()
+  assertEquals(0,anotherDay.completedTasksToday);assertEquals(0,anotherDay.totalTasksToday)
+ }
+
  @Test fun hvacCompletionUpdatesDashboardAndCanReopen()=runBlocking{
   db.site().insert(SiteEntity("s","Site","S"));db.tower().insert(TowerEntity("t","s","Tower","T"));db.floor().insert(FloorEntity("f","t",null,"GF","Ground"));db.apartment().insert(ApartmentEntity("a","f","101"))
   val repo=RoomSiteleaderRepository(db);val day=LocalDate.now().toEpochDay()
