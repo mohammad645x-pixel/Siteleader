@@ -41,7 +41,7 @@ internal fun AttendanceScreen(
     workerWorkLog: List<WorkerWorkLogRow>,
     siteSelected: Boolean,
     onAssignTask: (HvacWorkTaskEntity, String) -> Unit,
-    onUnassignTask: (HvacWorkTaskEntity) -> Unit,
+    onUnassignTask: (HvacWorkTaskEntity, String) -> Unit,
     onAddWorker: (String, String) -> Unit,
     onMark: (WorkerEntity, String) -> Unit
 ) {
@@ -127,8 +127,11 @@ internal fun AttendanceScreen(
         } else {
             tasks.forEach { task ->
                 var menuExpanded by remember(task.id) { mutableStateOf(false) }
-                var selectedWorkerId by remember(task.id, task.assignedWorkerId) { mutableStateOf(task.assignedWorkerId.orEmpty()) }
-                val assignedWorker = workers.firstOrNull { it.id == task.assignedWorkerId }
+                var selectedWorkerId by remember(task.id) { mutableStateOf("") }
+                val assignedWorkers = workerWorkLog.filter { it.taskId == task.id }
+                val eligibleWorkers = workers.filter { worker ->
+                    recordsByWorker[worker.id]?.status in setOf(AttendanceStatus.PRESENT, AttendanceStatus.LATE)
+                }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
@@ -143,21 +146,20 @@ internal fun AttendanceScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            if (assignedWorker != null) {
-                                if (arabic) "المسند إليه حالياً: ${assignedWorker.fullName}" else "Currently assigned: ${assignedWorker.fullName}"
-                            } else if (task.assignedWorkerId != null) {
-                                if (arabic) "العامل المسند إليه غير موجود ضمن عمال الموقع الحالي" else "Assigned worker is not in the active site's worker list"
+                            if (assignedWorkers.isEmpty()) {
+                                if (arabic) "لا يوجد عمال مسندون" else "No workers assigned"
                             } else {
-                                if (arabic) "غير مسندة" else "Unassigned"
+                                (if (arabic) "العمال المسندون: " else "Assigned workers: ") +
+                                    assignedWorkers.joinToString { it.workerName }
                             },
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Box {
-                            OutlinedButton(onClick = { menuExpanded = true }, enabled = siteSelected && workers.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            OutlinedButton(onClick = { menuExpanded = true }, enabled = siteSelected && eligibleWorkers.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                                 Text(workers.firstOrNull { it.id == selectedWorkerId }?.let { "${it.fullName} · ${it.employeeCode}" } ?: if (arabic) "اختر العامل" else "Choose worker")
                             }
                             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                                workers.forEach { worker ->
+                                eligibleWorkers.forEach { worker ->
                                     DropdownMenuItem(
                                         text = { Text("${worker.fullName} · ${worker.employeeCode}") },
                                         onClick = { selectedWorkerId = worker.id; menuExpanded = false }
@@ -165,18 +167,17 @@ internal fun AttendanceScreen(
                                 }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { onAssignTask(task, selectedWorkerId) },
-                                enabled = siteSelected && selectedWorkerId.isNotBlank() && selectedWorkerId != task.assignedWorkerId,
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text(if (task.assignedWorkerId == null) { if (arabic) "إسناد" else "Assign" } else { if (arabic) "تغيير الإسناد" else "Reassign" }) }
-                            if (task.assignedWorkerId != null) {
-                                OutlinedButton(
-                                    onClick = { onUnassignTask(task); selectedWorkerId = "" },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                ) { Text(if (arabic) "إلغاء الإسناد" else "Unassign") }
-                            }
+                        Button(
+                            onClick = { onAssignTask(task, selectedWorkerId); selectedWorkerId = "" },
+                            enabled = siteSelected && selectedWorkerId.isNotBlank() &&
+                                assignedWorkers.none { it.workerId == selectedWorkerId },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) { Text(if (arabic) "إضافة عامل للمهمة" else "Add worker to task") }
+                        assignedWorkers.forEach { assignment ->
+                            OutlinedButton(
+                                onClick = { onUnassignTask(task, assignment.workerId) },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            ) { Text(if (arabic) "إزالة ${assignment.workerName}" else "Remove ${assignment.workerName}") }
                         }
                     }
                 }
