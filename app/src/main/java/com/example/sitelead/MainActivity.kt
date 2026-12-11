@@ -425,6 +425,8 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                 attendance = attendance,
                                 arabic = arabic,
                                 feedback = operationMessage,
+                                tasks = tasks,
+                                siteSelected = activeSiteId != null,
                                 onAddWorker = { name, code ->
                                     if (activeSiteId != null) scope.launch {
                                         runCatching { repository.addWorker(WorkerEntity(uid(), activeSiteId, code.trim().uppercase(), name.trim())) }
