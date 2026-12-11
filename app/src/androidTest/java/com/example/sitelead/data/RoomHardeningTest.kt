@@ -64,6 +64,7 @@ class RoomHardeningTest{
   sql.execSQL("INSERT INTO workers(id,siteId,employeeCode,fullName,active) VALUES('w2','s2','W2','Worker Two',1)")
   sql.execSQL("INSERT INTO hvac_work_tasks(id,apartmentId,title,taskCode,status,scheduledDate,assignedWorkerId,holdReason,completedAt) VALUES('task1','a1','FCU','FCU','IN_PROGRESS',20000,'w1',NULL,NULL)")
   sql.execSQL("INSERT INTO hvac_work_tasks(id,apartmentId,title,taskCode,status,scheduledDate,assignedWorkerId,holdReason,completedAt) VALUES('task2','a1','Testing','TEST','PENDING',20000,'w2',NULL,NULL)")
+  sql.execSQL("UPDATE room_master_table SET identity_hash='siteleader-room-v3-pending-ksp' WHERE id=42")
   legacy.close()
   val upgraded=Room.databaseBuilder(context,AppDatabase::class.java,name).addMigrations(MIGRATION_3_4).addCallback(AppDatabase.CALLBACK).allowMainThreadQueries().build()
   try{
