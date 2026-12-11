@@ -41,7 +41,7 @@ data class AppStateEntity(@PrimaryKey val id:Int=1,val activeSiteId:String?=null
 @Dao interface TowerDao { @Query("SELECT * FROM towers WHERE siteId=:id ORDER BY name") fun forSite(id:String):Flow<List<TowerEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:TowerEntity) }
 @Dao interface ServiceAreaDao { @Query("SELECT * FROM service_areas WHERE siteId=:id ORDER BY name") fun forSite(id:String):Flow<List<ServiceAreaEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:ServiceAreaEntity) }
 @Dao interface FloorDao { @Query("SELECT * FROM floors WHERE towerId=:id OR serviceAreaId=:id ORDER BY floorCode") fun forParent(id:String):Flow<List<FloorEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:FloorEntity) }
-@Dao interface ApartmentDao { @Query("SELECT * FROM apartments WHERE floorId=:id ORDER BY unitNumber") fun forFloor(id:String):Flow<List<ApartmentEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:ApartmentEntity) }
+@Dao interface ApartmentDao { @Query("SELECT * FROM apartments WHERE floorId=:id ORDER BY unitNumber") fun forFloor(id:String):Flow<List<ApartmentEntity>>; @Query("SELECT * FROM apartments WHERE id=:id") fun byId(id:String):Flow<ApartmentEntity?>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:ApartmentEntity) }
 @Dao interface WorkerDao { @Query("SELECT * FROM workers WHERE siteId=:id ORDER BY fullName") fun forSite(id:String):Flow<List<WorkerEntity>>; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:WorkerEntity) }
 @Dao interface TaskDao {
  @Query("SELECT * FROM hvac_work_tasks WHERE apartmentId=:id ORDER BY scheduledDate,taskCode") fun forApartment(id:String):Flow<List<HvacWorkTaskEntity>>
@@ -71,7 +71,7 @@ interface SiteleaderRepository{
  fun observeDashboard(day:Long):Flow<DashboardStats>; fun observeSites():Flow<List<SiteEntity>>
  fun observeTowers(site:String):Flow<List<TowerEntity>>; fun observeServiceAreas(site:String):Flow<List<ServiceAreaEntity>>
  fun observeFloors(parent:String):Flow<List<FloorEntity>>; fun observeApartments(floor:String):Flow<List<ApartmentEntity>>
- fun observeWorkers(site:String):Flow<List<WorkerEntity>>; fun observeAttendance(site:String,date:Long):Flow<List<AttendanceRecordEntity>>
+ fun observeWorkers(site:String):Flow<List<WorkerEntity>>; fun observeAttendance(site:String,date:Long):Flow<List<AttendanceRecordEntity>>; fun observeApartment(id:String):Flow<ApartmentEntity?>
  fun observeTasks(apartment:String):Flow<List<HvacWorkTaskEntity>>; fun observeAppState():Flow<AppStateEntity?>
  suspend fun saveAppState(v:AppStateEntity); suspend fun addSite(v:SiteEntity); suspend fun addTower(v:TowerEntity)
  suspend fun addServiceArea(v:ServiceAreaEntity); suspend fun addFloor(v:FloorEntity); suspend fun addApartment(v:ApartmentEntity)
@@ -82,7 +82,7 @@ class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository{
  override fun observeDashboard(day:Long)=db.dashboard().stats(day); override fun observeSites()=db.site().all()
  override fun observeTowers(site:String)=db.tower().forSite(site); override fun observeServiceAreas(site:String)=db.serviceArea().forSite(site)
  override fun observeFloors(parent:String)=db.floor().forParent(parent); override fun observeApartments(floor:String)=db.apartment().forFloor(floor)
- override fun observeWorkers(site:String)=db.worker().forSite(site); override fun observeAttendance(site:String,date:Long)=db.attendance().forDay(site,date)
+ override fun observeWorkers(site:String)=db.worker().forSite(site); override fun observeAttendance(site:String,date:Long)=db.attendance().forDay(site,date); override fun observeApartment(id:String)=db.apartment().byId(id)
  override fun observeTasks(apartment:String)=db.task().forApartment(apartment); override fun observeAppState()=db.appState().observe()
  override suspend fun saveAppState(v:AppStateEntity)=db.appState().save(v)
  override suspend fun addSite(v:SiteEntity)=db.site().insert(v); override suspend fun addTower(v:TowerEntity)=db.tower().insert(v)
