@@ -481,11 +481,37 @@ private fun DashboardScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricCard(if (arabic) "حضور اليوم" else "Present Today", stats.workersPresentToday.toString(), Icons.Default.Groups, Modifier.weight(1f))
             MetricCard(
-                if (arabic) "مهام الشقة" else "Apartment Tasks",
-                "${apartmentProgress.completed}/${apartmentProgress.total}",
+                if (arabic) "مهام المشروع" else "Project Tasks",
+                "${stats.completedTaskCount}/${stats.totalTaskCount}",
                 Icons.Default.AssignmentTurnedIn,
                 Modifier.weight(1f)
             )
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (arabic) "إنجاز الموقع بالكامل" else "Active Site Project Progress", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text("${stats.progressPercent}%", style = MaterialTheme.typography.titleLarge.copy(fontFamily = SiteLeadNumberFont), color = MaterialTheme.colorScheme.primary)
+                }
+                LinearProgressIndicator(
+                    progress = stats.progressPercent / 100f,
+                    modifier = Modifier.fillMaxWidth().height(8.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+                Text(
+                    if (arabic) "${stats.completedTaskCount} من ${stats.totalTaskCount} مهام مكتملة عبر جميع شقق الموقع النشط"
+                    else "${stats.completedTaskCount} of ${stats.totalTaskCount} HVAC tasks completed across all apartments in the active site",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         Card(
