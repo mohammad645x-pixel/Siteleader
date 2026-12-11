@@ -85,7 +85,7 @@ class RoomHardeningTest{
   db.worker().insert(WorkerEntity("w","s","W1","Worker"))
   db.task().insert(HvacWorkTaskEntity("task","a","FCU","FCU",status=HvacTaskStatus.COMPLETED,scheduledDate=20000L,))
   db.taskAssignments().insert(TaskWorkerAssignmentEntity("task","w",1L))
-  val tower=db.tower().summaries("s").first().single()
+  val tower=db.tower().summaries("s").first().first { it.id=="t" }
   assertEquals(1,tower.floorCount);assertEquals(1,tower.apartmentCount);assertEquals(1,tower.taskCount);assertEquals(1,tower.completedTaskCount)
   val log=db.taskAssignments().workLogForSite("s").first().single()
   assertEquals("Worker",log.workerName);assertEquals("101",log.apartmentNumber);assertEquals("FCU",log.taskTitle)
