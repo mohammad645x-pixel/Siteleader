@@ -2,6 +2,7 @@ package com.example.sitelead
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -59,7 +60,17 @@ private fun uid() = UUID.randomUUID().toString()
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FieldApp(repository: SiteleaderRepository) {
-    var screen by remember { mutableStateOf(Screen.DASHBOARD) }
+    val backStack = remember { mutableStateListOf(Screen.DASHBOARD) }
+    val screen = backStack.last()
+    fun navigate(destination: Screen) {
+        if (backStack.lastOrNull() != destination) backStack.add(destination)
+    }
+    fun navigateBack() {
+        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+    }
+    BackHandler(enabled = screen != Screen.DASHBOARD) {
+        navigateBack()
+    }
     var arabic by remember { mutableStateOf(false) }
     var dark by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -111,7 +122,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
                     TopAppBar(
                         navigationIcon = {
                             if (screen != Screen.DASHBOARD) {
-                                IconButton(onClick = { screen = Screen.DASHBOARD }) {
+                                IconButton(onClick = { navigateBack() }) {
                                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = if (arabic) "رجوع" else "Back")
                                 }
                             }
@@ -158,7 +169,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                 activeApartmentLabel = activeApartmentLabel,
                                 tasks = tasks,
                                 arabic = arabic,
-                                onOpen = { screen = it },
+                                onOpen = { navigate(it) },
                                 onAdvanceTask = { task ->
                                     scope.launch {
                                         repository.updateTaskStatus(task.id, HvacTaskStatus.next(task.status))
@@ -191,7 +202,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                             activeApartmentId = null
                                         )
                                     }
-                                    screen = Screen.TOWERS
+                                    navigate(Screen.TOWERS)
                                 }
                             }
                             item {
@@ -225,7 +236,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                             activeApartmentId = null
                                         )
                                     }
-                                    screen = Screen.FLOORS
+                                    navigate(Screen.FLOORS)
                                 }
                             }
                             item { SectionHeading(if (arabic) "مناطق الخدمات" else "Service Areas") }
@@ -239,7 +250,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                             activeApartmentId = null
                                         )
                                     }
-                                    screen = Screen.FLOORS
+                                    navigate(Screen.FLOORS)
                                 }
                             }
                             item {
@@ -274,7 +285,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
                             items(floors, key = { it.id }) { floor ->
                                 SelectRow("${floor.displayName} • ${floor.floorCode}", activeFloorId == floor.id) {
                                     saveState { it.copy(activeFloorId = floor.id, activeApartmentId = null) }
-                                    screen = Screen.APARTMENTS
+                                    navigate(Screen.APARTMENTS)
                                 }
                             }
                             item {
@@ -335,7 +346,7 @@ private fun FieldApp(repository: SiteleaderRepository) {
                             items(apartments, key = { it.id }) { apartment ->
                                 SelectRow("Apartment ${apartment.unitNumber}", activeApartmentId == apartment.id) {
                                     saveState { it.copy(activeApartmentId = apartment.id) }
-                                    screen = Screen.HVAC
+                                    navigate(Screen.HVAC)
                                 }
                             }
                             item {
