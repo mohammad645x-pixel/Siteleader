@@ -365,42 +365,55 @@ private fun FieldApp(repository: SiteleaderRepository) {
                                 )
                                 SectionHeading(if (arabic) "أعمال HVAC" else "HVAC works")
                                 QuickChips(listOf("FCU", "Chilled Water Piping", "Valve Package", "Testing")) { title ->
-                                    if (activeApartmentId != null) scope.launch {
-                                        repository.addTask(
-                                            HvacWorkTaskEntity(
+                                    if (activeApartmentId == null) {
+                                        operationMessage = if (arabic) "اختر شقة أولاً قبل إضافة العمل." else "Select an apartment before adding work."
+                                    } else scope.launch {
+                                        runCatching {
+                                            repository.addTask(HvacWorkTaskEntity(
                                                 uid(), activeApartmentId, title,
                                                 title.uppercase().replace(" ", "_"),
                                                 scheduledDate = today
-                                            )
-                                        )
+                                            ))
+                                        }.onSuccess {
+                                            operationMessage = if (arabic) "تمت إضافة: $title" else "Added: $title"
+                                        }.onFailure {
+                                            operationMessage = if (arabic) "تعذرت الإضافة؛ تحقق من عدم تكرار العمل." else "Could not add task; check for a duplicate."
+                                        }
                                     }
+                                }
+                                if (!operationMessage.isNullOrBlank()) {
+                                    Text(operationMessage!!, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                             item {
                                 var custom by remember { mutableStateOf("") }
                                 OutlinedTextField(
                                     custom, { custom = it }, Modifier.fillMaxWidth(),
-                                    label = { Text("Custom task") }, singleLine = true
+                                    label = { Text(if (arabic) "اسم العمل المخصص" else "Custom task") }, singleLine = true
                                 )
                                 Button(
                                     onClick = {
                                         if (activeApartmentId != null && custom.isNotBlank()) scope.launch {
-                                            repository.addTask(
-                                                HvacWorkTaskEntity(
+                                            runCatching {
+                                                repository.addTask(HvacWorkTaskEntity(
                                                     uid(), activeApartmentId, custom.trim(),
                                                     custom.trim().uppercase().replace(" ", "_"),
                                                     scheduledDate = today
-                                                )
-                                            )
-                                            custom = ""
+                                                ))
+                                            }.onSuccess {
+                                                operationMessage = if (arabic) "تم حفظ العمل" else "Task saved"
+                                                custom = ""
+                                            }.onFailure {
+                                                operationMessage = if (arabic) "تعذر الحفظ؛ تحقق من البيانات." else "Save failed; check the entered data."
+                                            }
                                         }
                                     },
                                     enabled = activeApartmentId != null && custom.isNotBlank(),
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                ) { Text("Add task") }
+                                ) { Text(if (arabic) "إضافة العمل" else "Add task") }
                             }
                             items(tasks, key = { it.id }) { task ->
-                                TaskRow(task) {
+                                TaskRow(task, arabic) {
                                     scope.launch { repository.updateTaskStatus(task.id, HvacTaskStatus.next(task.status)) }
                                 }
                             }
@@ -615,7 +628,7 @@ private fun DashboardScreen(
                 if (arabic) "فتح أعمال HVAC" else "Open HVAC Works"
             ) { onOpen(Screen.HVAC) }
         } else {
-            tasks.forEach { task -> TaskRow(task) { onAdvanceTask(task) } }
+            tasks.forEach { task -> TaskRow(task, arabic) { onAdvanceTask(task) } }
         }
     }
 }
@@ -768,12 +781,12 @@ private fun EntryCard(
 }
 
 @Composable
-private fun TaskRow(task: HvacWorkTaskEntity, onAdvance: () -> Unit) {
+private fun TaskRow(task: HvacWorkTaskEntity, arabic: Boolean = false, onAdvance: () -> Unit) {
     val (label, tint, container) = when (task.status) {
-        HvacTaskStatus.PENDING -> Triple("Not Started", SiteLeadColors.OnSurfaceVariant, SiteLeadColors.SurfaceLow)
-        HvacTaskStatus.IN_PROGRESS -> Triple("Active", SiteLeadColors.OnInfoContainer, SiteLeadColors.InfoContainer)
-        HvacTaskStatus.ON_HOLD -> Triple("Hold", SiteLeadColors.OnWarningContainer, SiteLeadColors.WarningContainer)
-        HvacTaskStatus.COMPLETED -> Triple("Done", SiteLeadColors.OnSuccessContainer, SiteLeadColors.SuccessContainer)
+        HvacTaskStatus.PENDING -> Triple(if (arabic) "لم يبدأ" else "Not Started", SiteLeadColors.OnSurfaceVariant, SiteLeadColors.SurfaceLow)
+        HvacTaskStatus.IN_PROGRESS -> Triple(if (arabic) "قيد التنفيذ" else "Active", SiteLeadColors.OnInfoContainer, SiteLeadColors.InfoContainer)
+        HvacTaskStatus.ON_HOLD -> Triple(if (arabic) "متوقف" else "Hold", SiteLeadColors.OnWarningContainer, SiteLeadColors.WarningContainer)
+        HvacTaskStatus.COMPLETED -> Triple(if (arabic) "مكتمل" else "Done", SiteLeadColors.OnSuccessContainer, SiteLeadColors.SuccessContainer)
         else -> Triple(task.status, SiteLeadColors.OnSurfaceVariant, SiteLeadColors.SurfaceLow)
     }
     Card(
@@ -794,7 +807,7 @@ private fun TaskRow(task: HvacWorkTaskEntity, onAdvance: () -> Unit) {
                 }
             }
             Button(onClick = onAdvance, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(if (task.status == HvacTaskStatus.COMPLETED) "Reopen" else "Next")
+                Text(if (task.status == HvacTaskStatus.COMPLETED) { if (arabic) "إعادة فتح" else "Reopen" } else { if (arabic) "التالي" else "Next" })
             }
         }
     }
