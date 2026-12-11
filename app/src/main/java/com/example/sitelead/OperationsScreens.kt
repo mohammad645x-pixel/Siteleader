@@ -21,6 +21,8 @@ internal fun AttendanceScreen(
     attendance: List<AttendanceRecordEntity>,
     arabic: Boolean,
     feedback: String?,
+    tasks: List<HvacWorkTaskEntity>,
+    siteSelected: Boolean,
     onAddWorker: (String, String) -> Unit,
     onMark: (WorkerEntity, String) -> Unit
 ) {
@@ -40,6 +42,9 @@ internal fun AttendanceScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium
         )
+        if (!siteSelected) {
+            Text(if (arabic) "اختر موقعاً أولاً لإدارة العمال والحضور." else "Select a site first to manage workers and attendance.", color = MaterialTheme.colorScheme.error)
+        }
         if (workers.isEmpty()) {
             Text(
                 if (arabic) "لا يوجد عمال في الموقع الحالي. أضف العامل الأول أدناه." else "No workers are registered for the active site. Add the first worker below.",
@@ -88,9 +93,27 @@ internal fun AttendanceScreen(
         )
         Button(
             onClick = { onAddWorker(name.trim(), code.trim()); name = ""; code = "" },
-            enabled = name.isNotBlank() && code.isNotBlank(),
+            enabled = siteSelected && name.isNotBlank() && code.isNotBlank(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
         ) { Text(if (arabic) "حفظ العامل" else "Save worker") }
+        Text(if (arabic) "سجل العمل للشقة النشطة" else "Work log for active apartment", style = MaterialTheme.typography.titleLarge)
+        if (tasks.isEmpty()) {
+            Text(if (arabic) "لا توجد مهام مسجلة للشقة النشطة." else "No work tasks are recorded for the active apartment.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            tasks.forEach { task ->
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(task.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        val assignedName = workers.firstOrNull { it.id == task.assignedWorkerId }?.fullName
+                        Text(
+                            "${if (arabic) "المسند إليه" else "Assigned to"}: ${assignedName ?: if (arabic) "غير مسند" else "Unassigned"} · ${task.status}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
         if (!feedback.isNullOrBlank()) {
             Text(feedback, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
         }
