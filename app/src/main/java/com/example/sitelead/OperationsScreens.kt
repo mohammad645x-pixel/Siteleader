@@ -55,13 +55,12 @@ internal fun AttendanceScreen(
         AttendanceStatus.LEAVE to if (arabic) "إجازة" else "Leave"
     )
     val recordsByWorker = attendance.associateBy { it.workerId }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (arabic) "حضور اليوم" else "Today's Attendance", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(
-            if (arabic) "${attendance.size} سجلات من أصل ${workers.size} عامل" else "${attendance.size} attendance records · ${workers.size} workers",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        SiteLeadPageHeader(if (arabic) "إدارة الفريق" else "TEAM MANAGEMENT", if (arabic) "حضور العمال" else "Worker attendance", if (arabic) "${attendance.size} سجل حضور من أصل ${workers.size} عامل" else "${attendance.size} attendance records · ${workers.size} workers")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SiteLeadCountCard(if (arabic) "إجمالي العمال" else "Workers", workers.size.toString(), Modifier.weight(1f))
+            SiteLeadCountCard(if (arabic) "سجلات اليوم" else "Marked today", attendance.size.toString(), Modifier.weight(1f), MaterialTheme.colorScheme.tertiary)
+        }
         if (!siteSelected) {
             Text(if (arabic) "اختر موقعاً أولاً لإدارة العمال والحضور." else "Select a site first to manage workers and attendance.", color = MaterialTheme.colorScheme.error)
         }
