@@ -226,104 +226,65 @@ internal fun AttendanceScreen(
 }
 
 @Composable
-internal fun DailyReportScreen(
-    workers: List<WorkerEntity>,
-    attendance: List<AttendanceRecordEntity>,
-    tasks: List<HvacWorkTaskEntity>,
-    arabic: Boolean
-) {
+internal fun DailyReportScreen(workers: List<WorkerEntity>, attendance: List<AttendanceRecordEntity>, tasks: List<HvacWorkTaskEntity>, arabic: Boolean) {
     val present = attendance.count { it.status == AttendanceStatus.PRESENT }
     val absent = attendance.count { it.status == AttendanceStatus.ABSENT }
     val late = attendance.count { it.status == AttendanceStatus.LATE }
     val leave = attendance.count { it.status == AttendanceStatus.LEAVE }
     val taskProgress = TaskProgress.from(tasks)
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (arabic) "التقرير اليومي" else "Daily Progress Report", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(
-            if (arabic) "الحضور لهذا اليوم وتقدم مهام الشقة النشطة من سجلات Room" else "Today's attendance and active-apartment task progress from Room records",
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        SiteLeadPageHeader(if (arabic) "تقارير الموقع" else "SITE REPORTING", if (arabic) "تقرير التقدم اليومي" else "Daily progress report", if (arabic) "ملخص الحضور وحالة أعمال الشقة النشطة." else "Attendance snapshot and active-apartment work progress.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ReportMetric(if (arabic) "حاضر" else "Present", present.toString(), Modifier.weight(1f))
-            ReportMetric(if (arabic) "غائب" else "Absent", absent.toString(), Modifier.weight(1f))
+            SiteLeadCountCard(if (arabic) "حاضر" else "Present", present.toString(), Modifier.weight(1f))
+            SiteLeadCountCard(if (arabic) "متأخر" else "Late", late.toString(), Modifier.weight(1f), MaterialTheme.colorScheme.tertiary)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ReportMetric(if (arabic) "متأخر" else "Late", late.toString(), Modifier.weight(1f))
-            ReportMetric(if (arabic) "إجازة" else "Leave", leave.toString(), Modifier.weight(1f))
+            SiteLeadCountCard(if (arabic) "غائب" else "Absent", absent.toString(), Modifier.weight(1f), MaterialTheme.colorScheme.error)
+            SiteLeadCountCard(if (arabic) "إجازة" else "Leave", leave.toString(), Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        ReportMetric(if (arabic) "مهام HVAC المكتملة في الشقة النشطة" else "Active apartment HVAC progress", "${taskProgress.completed} / ${taskProgress.total}", Modifier.fillMaxWidth())
-        Text(if (arabic) "سجل الحضور" else "Attendance details", style = MaterialTheme.typography.titleLarge)
-        if (attendance.isEmpty()) {
-            Text(if (arabic) "لا توجد سجلات حضور محفوظة لهذا اليوم." else "No attendance records saved for today.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
+        SiteLeadSectionCard(if (arabic) "إنجاز أعمال الشقة النشطة" else "Active apartment work progress") {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(if (arabic) "المهام المكتملة" else "Completed tasks", modifier = Modifier.weight(1f))
+                Text(taskProgress.completed.toString() + " / " + taskProgress.total, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+            LinearProgressIndicator(progress = taskProgress.percent / 100f, modifier = Modifier.fillMaxWidth().height(8.dp))
+        }
+        SiteLeadSectionCard(if (arabic) "تفاصيل الحضور" else "Attendance details", if (arabic) "سجلات اليوم المحفوظة في الموقع النشط." else "Today's persisted attendance records for the active site.") {
+            if (attendance.isEmpty()) SiteLeadEmptyState(if (arabic) "لا توجد سجلات اليوم" else "No attendance records today", if (arabic) "سجّل حضور العمال من شاشة الحضور." else "Record worker attendance from the Attendance screen.")
             attendance.forEach { record ->
                 val worker = workers.firstOrNull { it.id == record.workerId }
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = SiteLeadCardShape,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(worker?.fullName ?: record.workerId, modifier = Modifier.weight(1f))
-                        Text(attendanceStatusLabel(record.status, arabic), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(worker?.fullName ?: record.workerId, style = MaterialTheme.typography.titleSmall)
+                        Text(worker?.employeeCode.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    Text(attendanceStatusLabel(record.status, arabic), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
+                HorizontalDivider()
             }
         }
-        Text(
-            if (arabic) "الحضور يخص الموقع النشط لهذا اليوم، بينما تقدم HVAC يخص جميع مهام الشقة النشطة بغض النظر عن تاريخ الجدولة. لا توجد بيانات تقديرية أو سجلات وهمية." else "Attendance is scoped to the active site for today. HVAC progress includes all tasks in the active apartment regardless of scheduled date. No estimated or fabricated records are included.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Text(if (arabic) "الحضور يخص الموقع النشط لهذا اليوم، بينما تقدم HVAC يخص جميع مهام الشقة النشطة بغض النظر عن تاريخ الجدولة. لا توجد بيانات تقديرية أو سجلات وهمية." else "Attendance is scoped to the active site for today. HVAC progress includes all tasks in the active apartment regardless of scheduled date. No estimated or fabricated records are included.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun ReportMetric(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier,
-        shape = SiteLeadCardShape,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-internal fun ImportStatusScreen(
-    siteName: String?,
-    siteCount: Int,
-    towerCount: Int,
-    serviceAreaCount: Int,
-    floorCount: Int,
-    apartmentCount: Int,
-    arabic: Boolean
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (arabic) "حالة Excel" else "Excel Status", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(if (arabic) "بيانات المشروع الحالية" else "Current live project data", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("${if (arabic) "الموقع النشط" else "Active site"}: ${siteName ?: "—"}")
-        ReportMetric(if (arabic) "المواقع" else "Sites", siteCount.toString(), Modifier.fillMaxWidth())
-        ReportMetric(if (arabic) "الأبراج" else "Towers", towerCount.toString(), Modifier.fillMaxWidth())
-        ReportMetric(if (arabic) "مناطق الخدمات" else "Service areas", serviceAreaCount.toString(), Modifier.fillMaxWidth())
-        ReportMetric(if (arabic) "الطوابق" else "Floors", floorCount.toString(), Modifier.fillMaxWidth())
-        ReportMetric(if (arabic) "الشقق" else "Apartments", apartmentCount.toString(), Modifier.fillMaxWidth())
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (arabic) "الاستيراد لم يُفعّل بعد" else "Workbook import is not enabled yet", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (arabic) "لن نكتب في قاعدة البيانات قبل تنفيذ معاينة فعلية للأعمدة والتحقق من التكرارات واستيراد ذري يحافظ على تقدم العمل الحالي. هذه الشاشة تعرض بيانات Room الحية فقط ولا تدّعي استيراد ملف." else "The app will not write workbook data until column preview, duplicate validation, and an atomic import that preserves existing work progress are implemented. This screen currently displays live Room data only and does not claim that a file was imported.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+internal fun ImportStatusScreen(siteName: String?, siteCount: Int, towerCount: Int, serviceAreaCount: Int, floorCount: Int, apartmentCount: Int, arabic: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        SiteLeadPageHeader(if (arabic) "بيانات المشروع" else "PROJECT DATA", if (arabic) "استيراد Excel" else "Excel project import", (if (arabic) "الموقع النشط: " else "Active site: ") + (siteName ?: "—"))
+        SiteLeadSectionCard(if (arabic) "نطاق البيانات الحالي" else "Current project scope", if (arabic) "أرقام مباشرة من قاعدة Room" else "Live counts from the Room database") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SiteLeadCountCard(if (arabic) "المواقع" else "Sites", siteCount.toString(), Modifier.weight(1f))
+                SiteLeadCountCard(if (arabic) "الأبراج" else "Towers", towerCount.toString(), Modifier.weight(1f))
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SiteLeadCountCard(if (arabic) "مناطق الخدمات" else "Service areas", serviceAreaCount.toString(), Modifier.weight(1f))
+                SiteLeadCountCard(if (arabic) "الطوابق" else "Floors", floorCount.toString(), Modifier.weight(1f))
+                SiteLeadCountCard(if (arabic) "الشقق" else "Apartments", apartmentCount.toString(), Modifier.weight(1f))
+            }
+        }
+        SiteLeadSectionCard(if (arabic) "حالة الاستيراد" else "Import availability") {
+            Text(if (arabic) "استيراد المصنف غير مفعّل بعد" else "Workbook import is not enabled yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+            Text(if (arabic) "لن يتم تعديل قاعدة البيانات قبل تنفيذ معاينة الأعمدة والتحقق من التكرارات واستيراد ذري يحافظ على تقدم العمل الحالي. تعرض هذه الشاشة بيانات Room الحية فقط ولا تدّعي استيراد ملف." else "The database will not be changed until column preview, duplicate validation and an atomic import preserving existing work progress are implemented. This screen displays live Room data only and does not claim that a workbook was imported.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

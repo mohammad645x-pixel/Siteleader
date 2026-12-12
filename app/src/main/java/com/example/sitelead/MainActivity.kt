@@ -174,9 +174,10 @@ private fun FieldApp(repository: SiteleaderRepository, uiPreferences: UiPreferen
                             Column {
                                 Text(if (screen == Screen.DASHBOARD) "SiteLead" else if (arabic) screen.ar else screen.en, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Build #${BuildConfig.BUILD_NUMBER} • v${BuildConfig.VERSION_NAME}",
+                                    activeContextLabel.ifBlank { if (arabic) "لا يوجد سياق موقع محدد" else "No active project context" },
                                     fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
                                 )
                             }
                         },
@@ -443,210 +444,76 @@ private fun DashboardScreen(
         val locale = if (arabic) Locale("ar") else Locale.ENGLISH
         LocalDate.now().format(DateTimeFormatter.ofPattern(if (arabic) "EEEE، dd MMMM" else "EEE, dd MMM", locale))
     }
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                if (arabic) "ملخص اليوم" else "Daily Dashboard",
-                style = MaterialTheme.typography.headlineLarge
-            )
-            Text(dateLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (arabic) "لوحة متابعة الموقع" else "SITE OVERVIEW", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Text(if (arabic) "ملخص اليوم" else "Today's overview", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Text(dateLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-
         Card(
             modifier = Modifier.fillMaxWidth().clickable { onOpen(Screen.SITE) },
             shape = SiteLeadCardShape,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Business, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (arabic) "الموقع النشط" else "ACTIVE SITE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f))
+                        Text(activeSiteName ?: if (arabic) "اختر موقعاً للبدء" else "Select a site to get started", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                    }
+                    Icon(Icons.Default.Business, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(30.dp))
+                }
+                Text(activeContextLabel.ifBlank { if (arabic) "حدد البرج والطابق والشقة لعرض تفاصيل التنفيذ." else "Select a tower, floor and apartment to view field progress." }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.82f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { onOpen(Screen.SITE) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary)) {
+                        Text(if (arabic) "تغيير الموقع" else "Change site")
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                     }
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(if (arabic) "الموقع النشط" else "Active Site", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        activeSiteName ?: if (arabic) "لم يتم اختيار موقع" else "No site selected",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        if (arabic) "${towers.size} أبراج متاحة" else "${towers.size} towers available",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        activeContextLabel.ifBlank { if (arabic) "لم يكتمل تحديد الشقة بعد" else "Site / apartment context not fully selected" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             }
         }
-
-        SectionHeading(if (arabic) "مؤشرات المشروع" else "Project Summary")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionHeading(if (arabic) "مؤشرات الموقع" else "Site metrics", if (arabic) "أرقام محسوبة من بيانات المشروع المحفوظة" else "Calculated from persisted project records")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricCard(if (arabic) "الأبراج" else "Towers", stats.towerCount.toString(), Icons.Default.Business, Modifier.weight(1f))
             MetricCard(if (arabic) "الشقق" else "Apartments", stats.apartmentCount.toString(), Icons.Default.Apartment, Modifier.weight(1f))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricCard(if (arabic) "حضور اليوم" else "Present Today", stats.workersPresentToday.toString(), Icons.Default.Groups, Modifier.weight(1f))
-            MetricCard(
-                if (arabic) "مهام المشروع" else "Project Tasks",
-                "${stats.completedTaskCount}/${stats.totalTaskCount}",
-                Icons.Default.AssignmentTurnedIn,
-                Modifier.weight(1f)
-            )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MetricCard(if (arabic) "حضور اليوم" else "Present today", stats.workersPresentToday.toString(), Icons.Default.Groups, Modifier.weight(1f))
+            MetricCard(if (arabic) "المهام المكتملة" else "Completed tasks", stats.completedTaskCount.toString() + "/" + stats.totalTaskCount, Icons.Default.AssignmentTurnedIn, Modifier.weight(1f))
         }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (arabic) "إنجاز الموقع بالكامل" else "Active Site Project Progress", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Text("${stats.progressPercent}%", style = MaterialTheme.typography.titleLarge.copy(fontFamily = SiteLeadNumberFont), color = MaterialTheme.colorScheme.primary)
-                }
-                LinearProgressIndicator(
-                    progress = stats.progressPercent / 100f,
-                    modifier = Modifier.fillMaxWidth().height(8.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-                Text(
-                    if (arabic) "${stats.completedTaskCount} من ${stats.totalTaskCount} مهام مكتملة عبر جميع شقق الموقع النشط"
-                    else "${stats.completedTaskCount} of ${stats.totalTaskCount} HVAC tasks completed across all apartments in the active site",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        SiteLeadSectionCard(if (arabic) "إنجاز الموقع" else "Overall site progress", if (arabic) "جميع مهام HVAC ضمن الموقع النشط" else "All HVAC tasks across the active site") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (arabic) "نسبة الإنجاز" else "Completion", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(stats.progressPercent.toString() + "%", style = MaterialTheme.typography.headlineSmall.copy(fontFamily = SiteLeadNumberFont), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+            LinearProgressIndicator(progress = stats.progressPercent / 100f, modifier = Modifier.fillMaxWidth().height(9.dp))
+            Text(stats.completedTaskCount.toString() + (if (arabic) " من " else " of ") + stats.totalTaskCount + (if (arabic) " مهمة مكتملة" else " tasks completed"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        SiteLeadSectionCard(if (arabic) "إجراءات الموقع" else "Site operations", if (arabic) "الوصول السريع إلى أهم مهام المشرف" else "Quick access to the supervisor's daily workflow") {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DashboardActionCard(if (arabic) "الحضور والعمال" else "Attendance", Icons.Default.Groups, Modifier.weight(1f)) { onOpen(Screen.ATTENDANCE) }
+                DashboardActionCard(if (arabic) "التقرير اليومي" else "Daily report", Icons.Default.AssignmentTurnedIn, Modifier.weight(1f)) { onOpen(Screen.REPORTS) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DashboardActionCard(if (arabic) "الأبراج والخدمات" else "Towers", Icons.Default.Apartment, Modifier.weight(1f)) { onOpen(Screen.TOWERS) }
+                DashboardActionCard(if (arabic) "استيراد Excel" else "Excel import", Icons.Default.TableChart, Modifier.weight(1f)) { onOpen(Screen.IMPORT) }
             }
         }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (arabic) "إنجاز الشقة المحددة" else "Selected Apartment Progress",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        "${apartmentProgress.percent}%",
-                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = SiteLeadNumberFont),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                LinearProgressIndicator(
-                    progress = apartmentProgress.percent / 100f,
-                    modifier = Modifier.fillMaxWidth().height(8.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-                Text(
-                    if (tasks.isEmpty()) {
-                        if (arabic) "لا توجد مهام محفوظة للشقة المحددة" else "No tasks saved for the selected apartment"
-                    } else {
-                        if (arabic) "${apartmentProgress.completed} من ${apartmentProgress.total} مهام مكتملة في الشقة المحددة"
-                        else "${apartmentProgress.completed} of ${apartmentProgress.total} tasks completed in the selected apartment"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        SiteLeadSectionCard(if (arabic) "تقدم الشقة المحددة" else "Selected apartment progress", if (arabic) "الشقة " + (activeApartmentLabel ?: "—") else "Apartment " + (activeApartmentLabel ?: "—")) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (arabic) "الأعمال المكتملة" else "Completed work", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(apartmentProgress.percent.toString() + "%", style = MaterialTheme.typography.titleLarge.copy(fontFamily = SiteLeadNumberFont), color = MaterialTheme.colorScheme.primary)
             }
+            LinearProgressIndicator(progress = apartmentProgress.percent / 100f, modifier = Modifier.fillMaxWidth().height(8.dp))
+            Text(apartmentProgress.completed.toString() + " / " + apartmentProgress.total, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (tasks.isEmpty()) SiteLeadEmptyState(if (arabic) "لا توجد أعمال مسجلة" else "No work packages yet", if (arabic) "افتح أعمال HVAC وأضف حزم العمل للشقة." else "Open HVAC works to add work packages for this apartment.")
+            else tasks.forEach { task -> TaskRow(task, arabic) { onAdvanceTask(task) } }
+            OutlinedButton(onClick = { onOpen(Screen.HVAC) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (arabic) "فتح أعمال الشقة" else "Open apartment work") }
         }
-
-        SectionHeading(if (arabic) "إجراءات سريعة" else "Quick Actions")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DashboardActionCard(
-                if (arabic) "المواقع" else "Sites",
-                Icons.Default.Business,
-                Modifier.weight(1f)
-            ) { onOpen(Screen.SITE) }
-            DashboardActionCard(
-                if (arabic) "الأبراج" else "Towers",
-                Icons.Default.Apartment,
-                Modifier.weight(1f)
-            ) { onOpen(Screen.TOWERS) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DashboardActionCard(
-                if (arabic) "الطوابق" else "Floors",
-                Icons.Default.Layers,
-                Modifier.weight(1f)
-            ) { onOpen(Screen.FLOORS) }
-            DashboardActionCard(
-                if (arabic) "أعمال HVAC" else "HVAC Works",
-                Icons.Default.AcUnit,
-                Modifier.weight(1f)
-            ) { onOpen(Screen.HVAC) }
-        }
-
-        SectionHeading(if (arabic) "إدارة الموقع" else "Site Operations")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DashboardActionCard(
-                if (arabic) "الحضور وسجل العمل" else "Attendance & Work Log",
-                Icons.Default.Groups,
-                Modifier.weight(1f)
-            ) { onOpen(Screen.ATTENDANCE) }
-            DashboardActionCard(
-                if (arabic) "التقرير اليومي" else "Daily Report",
-                Icons.Default.AssignmentTurnedIn,
-                Modifier.weight(1f)
-            ) { onOpen(Screen.REPORTS) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DashboardActionCard(
-                if (arabic) "حالة Excel" else "Excel Status",
-                Icons.Default.Layers,
-                Modifier.weight(1f)
-            ) { onOpen(Screen.IMPORT) }
-            Spacer(Modifier.weight(1f))
-        }
-
-        SectionHeading(if (arabic) "أبراج الموقع الحالي" else "Towers in Active Site")
-        if (towers.isEmpty()) {
-            EmptyState(
-                if (arabic) "لا توجد أبراج بعد" else "No towers added yet",
-                if (arabic) "اختر موقعاً ثم أضف الأبراج ومناطق الخدمات." else "Select a site, then add its towers and service areas.",
-                if (arabic) "اختيار الموقع" else "Select Site"
-            ) { onOpen(Screen.SITE) }
-        } else {
-            towers.take(4).forEach { tower ->
-                SelectRow("${tower.name} • ${tower.code}", selected = false) { onOpen(Screen.TOWERS) }
-            }
-        }
-
-        SectionHeading(
-            if (arabic) "مهام الشقة المحددة" else "Selected Apartment Workflow",
-            subtitle = activeApartmentLabel?.let {
-                if (arabic) "الشقة $it" else "Apartment $it"
-            } ?: if (arabic) "لم يتم اختيار شقة" else "No apartment selected"
-        )
-        if (tasks.isEmpty()) {
-            EmptyState(
-                if (arabic) "لا توجد مهام محفوظة" else "No saved HVAC tasks",
-                if (arabic) "اختر شقة وأضف أعمال HVAC لمتابعة تقدمها." else "Choose an apartment and add HVAC work to track its progress.",
-                if (arabic) "فتح أعمال HVAC" else "Open HVAC Works"
-            ) { onOpen(Screen.HVAC) }
-        } else {
-            tasks.forEach { task -> TaskRow(task, arabic) { onAdvanceTask(task) } }
+        SiteLeadSectionCard(if (arabic) "أبراج الموقع" else "Site towers", (if (arabic) "الأبراج المسجلة: " else "Registered towers: ") + towers.size) {
+            if (towers.isEmpty()) SiteLeadEmptyState(if (arabic) "لا توجد أبراج" else "No towers added", if (arabic) "اختر موقعاً وأضف الأبراج ومناطق الخدمات." else "Select a site and add towers or service areas.")
+            towers.take(5).forEach { tower -> SelectRow(tower.name + " · " + tower.code, false) { onOpen(Screen.TOWERS) } }
+            OutlinedButton(onClick = { onOpen(Screen.TOWERS) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (arabic) "إدارة الأبراج" else "Manage towers") }
         }
     }
 }
