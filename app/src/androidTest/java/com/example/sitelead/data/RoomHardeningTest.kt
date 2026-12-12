@@ -37,6 +37,7 @@ class RoomHardeningTest{
   legacy.execSQL("INSERT INTO workers(id,siteId,employeeCode,fullName,active) VALUES('w1','s1','W1','Worker One',1)")
   legacy.execSQL("INSERT INTO workers(id,siteId,employeeCode,fullName,active) VALUES('w2','s1','W2','Worker Two',1)")
   legacy.execSQL("INSERT INTO hvac_work_tasks(id,apartmentId,title,taskCode,status,scheduledDate,holdReason,completedAt) VALUES('legacy-task','a1','Legacy FCU','FCU','IN_PROGRESS',20000,NULL,NULL)")
+  legacy.execSQL("INSERT INTO hvac_work_tasks(id,apartmentId,title,taskCode,status,scheduledDate,holdReason,completedAt) VALUES('legacy-task-2','a1','Legacy Testing','TEST','PENDING',20000,NULL,NULL)")
   legacy.execSQL("INSERT INTO task_worker_assignments(taskId,workerId,assignedAt) VALUES('legacy-task','w1',100)")
   legacy.execSQL("INSERT INTO attendance_records(id,workerId,siteId,workDate,status) VALUES('att-w1','w1','s1',${LocalDate.now().toEpochDay()},'PRESENT')")
   legacy.execSQL("INSERT INTO attendance_records(id,workerId,siteId,workDate,status) VALUES('att-w2','w2','s1',${LocalDate.now().toEpochDay()},'LATE')")
@@ -75,7 +76,7 @@ class RoomHardeningTest{
    repo.assignExecutionToWorker("exec-a","w2","s1")
    assertEquals(2,sql.query("SELECT * FROM work_execution_workers WHERE executionId='exec-a'").count)
    assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignExecutionToWorker("exec-s","w1","s1")}}
-   assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("legacy-task","w1","s1")}}
+   assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("legacy-task-2","w2","s1")}}
    repo.unassignExecutionWorker("exec-a","w1","s1")
    repo.assignExecutionToWorker("exec-s","w1","s1")
    assertEquals(1,sql.query("SELECT * FROM work_execution_workers WHERE executionId='exec-s' AND workerId='w1'").count)
