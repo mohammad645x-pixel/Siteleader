@@ -62,6 +62,20 @@ data class WorkerWorkLogRow(
  val taskTitle:String,val taskStatus:String,val apartmentNumber:String,val scheduledDate:Long
 )
 
+
+@Entity(tableName="site_work_templates",foreignKeys=[ForeignKey(entity=SiteEntity::class,parentColumns=["id"],childColumns=["siteId"],onDelete=ForeignKey.CASCADE)],indices=[Index("siteId"),Index(value=["siteId","targetType"],unique=true)])
+data class SiteWorkTemplateEntity(@PrimaryKey val id:String,val siteId:String,val targetType:String)
+@Entity(tableName="work_template_items",foreignKeys=[ForeignKey(entity=SiteWorkTemplateEntity::class,parentColumns=["id"],childColumns=["templateId"],onDelete=ForeignKey.CASCADE)],indices=[Index("templateId"),Index(value=["templateId","itemKey"],unique=true)])
+data class WorkTemplateItemEntity(@PrimaryKey val id:String,val templateId:String,val itemKey:String,val displayOrder:Int,val title:String,val itemType:String,val defaultUnitsCount:Int=0)
+@Entity(tableName="work_template_options",foreignKeys=[ForeignKey(entity=WorkTemplateItemEntity::class,parentColumns=["id"],childColumns=["itemId"],onDelete=ForeignKey.CASCADE)],indices=[Index("itemId"),Index(value=["itemId","optionKey"],unique=true)])
+data class WorkTemplateOptionEntity(@PrimaryKey val id:String,val itemId:String,val optionKey:String,val title:String,val displayOrder:Int)
+@Entity(tableName="work_executions",foreignKeys=[ForeignKey(entity=ApartmentEntity::class,parentColumns=["id"],childColumns=["apartmentId"],onDelete=ForeignKey.CASCADE),ForeignKey(entity=ServiceAreaEntity::class,parentColumns=["id"],childColumns=["serviceAreaId"],onDelete=ForeignKey.CASCADE),ForeignKey(entity=WorkTemplateItemEntity::class,parentColumns=["id"],childColumns=["templateItemId"],onDelete=ForeignKey.RESTRICT)],indices=[Index("apartmentId"),Index("serviceAreaId"),Index("templateItemId")])
+data class WorkExecutionEntity(@PrimaryKey val id:String,val apartmentId:String?,val serviceAreaId:String?,val templateItemId:String,val state:String,val updatedAt:Long)
+@Entity(tableName="work_execution_units",foreignKeys=[ForeignKey(entity=WorkExecutionEntity::class,parentColumns=["id"],childColumns=["executionId"],onDelete=ForeignKey.CASCADE),ForeignKey(entity=WorkTemplateOptionEntity::class,parentColumns=["id"],childColumns=["optionId"],onDelete=ForeignKey.SET_NULL)],indices=[Index("executionId"),Index("optionId")])
+data class WorkExecutionUnitEntity(@PrimaryKey val id:String,val executionId:String,val optionId:String?,val unitLabel:String,val quantity:Int)
+@Entity(tableName="work_execution_workers",primaryKeys=["executionId","workerId"],foreignKeys=[ForeignKey(entity=WorkExecutionEntity::class,parentColumns=["id"],childColumns=["executionId"],onDelete=ForeignKey.CASCADE),ForeignKey(entity=WorkerEntity::class,parentColumns=["id"],childColumns=["workerId"],onDelete=ForeignKey.CASCADE)],indices=[Index("workerId")])
+data class WorkExecutionWorkerEntity(val executionId:String,val workerId:String,val assignedAt:Long=System.currentTimeMillis())
+
 @Dao interface SiteDao { @Query("SELECT * FROM sites ORDER BY name") fun all():Flow<List<SiteEntity>>; @Query("SELECT * FROM sites WHERE id=:id") suspend fun byId(id:String):SiteEntity?; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:SiteEntity) }
 @Dao interface TowerDao {
  @Query("SELECT * FROM towers WHERE siteId=:id ORDER BY name") fun forSite(id:String):Flow<List<TowerEntity>>
@@ -120,6 +134,21 @@ data class WorkerWorkLogRow(
  (SELECT COUNT(*) FROM hvac_work_tasks task INNER JOIN apartments apartment ON apartment.id=task.apartmentId INNER JOIN floors floor ON floor.id=apartment.floorId LEFT JOIN towers tower ON tower.id=floor.towerId LEFT JOIN service_areas area ON area.id=floor.serviceAreaId WHERE tower.siteId=:siteId OR area.siteId=:siteId) totalTaskCount""")
  fun stats(siteId:String?,day:Long):Flow<DashboardStats>
 }
+
+@Dao interface WorkExecutionDao {
+ @Query("SELECT * FROM work_executions WHERE id=:id") suspend fun byId(id:String):WorkExecutionEntity?
+ @Query("SELECT state FROM work_executions WHERE id=:id") suspend fun stateForExecution(id:String):String?
+ @Query("""SELECT CASE WHEN tower.siteId IS NOT NULL THEN tower.siteId ELSE area.siteId END FROM work_executions execution LEFT JOIN apartments apartment ON apartment.id=execution.apartmentId LEFT JOIN floors floor ON floor.id=apartment.floorId LEFT JOIN towers tower ON tower.id=floor.towerId LEFT JOIN service_areas area ON area.id=execution.serviceAreaId WHERE execution.id=:executionId""") suspend fun siteIdForExecution(executionId:String):String?
+ @Query("""SELECT EXISTS(SELECT 1 FROM work_execution_workers assignment INNER JOIN work_executions execution ON execution.id=assignment.executionId WHERE assignment.workerId=:workerId AND assignment.executionId!=:executionId AND execution.state IN ('not_started','active'))""") suspend fun hasOtherUnfinishedExecution(workerId:String,executionId:String):Boolean
+ @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:WorkExecutionEntity)
+}
+@Dao interface WorkExecutionWorkerDao {
+ @Query("""SELECT EXISTS(SELECT 1 FROM work_execution_workers assignment INNER JOIN work_executions execution ON execution.id=assignment.executionId WHERE assignment.workerId=:workerId AND execution.state IN ('not_started','active'))""") suspend fun hasUnfinishedAssignment(workerId:String):Boolean
+ @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun insert(v:WorkExecutionWorkerEntity):Long
+ @Query("DELETE FROM work_execution_workers WHERE executionId=:executionId AND workerId=:workerId") suspend fun remove(executionId:String,workerId:String):Int
+ @Query("SELECT COUNT(*) FROM work_execution_workers assignment INNER JOIN work_executions execution ON execution.id=assignment.executionId WHERE assignment.workerId=:workerId AND execution.state IN ('not_started','active')") suspend fun unfinishedAssignmentCount(workerId:String):Int
+}
+
 private const val FLOOR_INSERT_TRIGGER="""CREATE TRIGGER IF NOT EXISTS validate_floor_parent_insert BEFORE INSERT ON floors FOR EACH ROW WHEN ((NEW.towerId IS NULL) = (NEW.serviceAreaId IS NULL)) BEGIN SELECT RAISE(ABORT, 'Floor must belong to exactly one tower or service area'); END"""
 private const val FLOOR_UPDATE_TRIGGER="""CREATE TRIGGER IF NOT EXISTS validate_floor_parent_update BEFORE UPDATE OF towerId,serviceAreaId ON floors FOR EACH ROW WHEN ((NEW.towerId IS NULL) = (NEW.serviceAreaId IS NULL)) BEGIN SELECT RAISE(ABORT, 'Floor must belong to exactly one tower or service area'); END"""
 private fun installFloorTriggers(db:SupportSQLiteDatabase){db.execSQL(FLOOR_INSERT_TRIGGER);db.execSQL(FLOOR_UPDATE_TRIGGER)}
@@ -149,12 +178,42 @@ val MIGRATION_3_4:Migration=object:Migration(3,4){override fun migrate(db:Suppor
  WHERE worker.siteId=tower.siteId OR worker.siteId=area.siteId""")
  db.execSQL("DROP TABLE legacy_task_worker_assignments")
 }}
-@Database(entities=[SiteEntity::class,TowerEntity::class,ServiceAreaEntity::class,FloorEntity::class,ApartmentEntity::class,WorkerEntity::class,HvacWorkTaskEntity::class,AttendanceRecordEntity::class,AppStateEntity::class,TaskWorkerAssignmentEntity::class],version=4,exportSchema=true)
+
+val MIGRATION_4_5:Migration=object:Migration(4,5){override fun migrate(db:SupportSQLiteDatabase){
+ db.execSQL("CREATE TABLE IF NOT EXISTS site_work_templates (id TEXT NOT NULL, siteId TEXT NOT NULL, targetType TEXT NOT NULL, PRIMARY KEY(id), FOREIGN KEY(siteId) REFERENCES sites(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+ db.execSQL("CREATE INDEX IF NOT EXISTS index_site_work_templates_siteId ON site_work_templates(siteId)")
+ db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_site_work_templates_siteId_targetType ON site_work_templates(siteId,targetType)")
+ db.execSQL("CREATE TABLE IF NOT EXISTS work_template_items (id TEXT NOT NULL, templateId TEXT NOT NULL, itemKey TEXT NOT NULL, displayOrder INTEGER NOT NULL, title TEXT NOT NULL, itemType TEXT NOT NULL, defaultUnitsCount INTEGER NOT NULL, PRIMARY KEY(id), FOREIGN KEY(templateId) REFERENCES site_work_templates(id) ON UPDATE NO ACTION ON DELETE CASCADE, CHECK(defaultUnitsCount >= 0))")
+ db.execSQL("CREATE INDEX IF NOT EXISTS index_work_template_items_templateId ON work_template_items(templateId)")
+ db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_work_template_items_templateId_itemKey ON work_template_items(templateId,itemKey)")
+ db.execSQL("CREATE TABLE IF NOT EXISTS work_template_options (id TEXT NOT NULL, itemId TEXT NOT NULL, optionKey TEXT NOT NULL, title TEXT NOT NULL, displayOrder INTEGER NOT NULL, PRIMARY KEY(id), FOREIGN KEY(itemId) REFERENCES work_template_items(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+ db.execSQL("CREATE INDEX IF NOT EXISTS index_work_template_options_itemId ON work_template_options(itemId)")
+ db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_work_template_options_itemId_optionKey ON work_template_options(itemId,optionKey)")
+ db.execSQL("CREATE TABLE IF NOT EXISTS work_executions (id TEXT NOT NULL, apartmentId TEXT, serviceAreaId TEXT, templateItemId TEXT NOT NULL, state TEXT NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(id), FOREIGN KEY(apartmentId) REFERENCES apartments(id) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(serviceAreaId) REFERENCES service_areas(id) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(templateItemId) REFERENCES work_template_items(id) ON UPDATE NO ACTION ON DELETE RESTRICT, CHECK ((apartmentId IS NOT NULL AND serviceAreaId IS NULL) OR (apartmentId IS NULL AND serviceAreaId IS NOT NULL)), CHECK(state IN ('done','active','not_started')))")
+ db.execSQL("CREATE INDEX IF NOT EXISTS index_work_executions_apartmentId ON work_executions(apartmentId)")
+ db.execSQL("CREATE INDEX IF NOT EXISTS index_work_executions_serviceAreaId ON work_executions(serviceAreaId)")
+ db.execSQL("CREATE INDEX IF NOT EXISTS index_work_executions_templateItemId ON work_executions(templateItemId)")
+ db.execSQL("CREATE TABLE IF NOT EXISTS work_execution_units (id TEXT NOT NULL, executionId TEXT NOT NULL, optionId TEXT, unitLabel TEXT NOT NULL, quantity INTEGER NOT NULL, PRIMARY KEY(id), FOREIGN KEY(executionId) REFERENCES work_executions(id) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(optionId) REFERENCES work_template_options(id) ON UPDATE NO ACTION ON DELETE SET NULL, CHECK(quantity >= 0))")
+ db.execSQL("CREATE INDEX IF NOT EXISTS index_work_execution_units_executionId ON work_execution_units(executionId)")
+ db.execSQL("CREATE INDEX IF NOT EXISTS index_work_execution_units_optionId ON work_execution_units(optionId)")
+ db.execSQL("CREATE TABLE IF NOT EXISTS work_execution_workers (executionId TEXT NOT NULL, workerId TEXT NOT NULL, assignedAt INTEGER NOT NULL, PRIMARY KEY(executionId,workerId), FOREIGN KEY(executionId) REFERENCES work_executions(id) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(workerId) REFERENCES workers(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+ db.execSQL("CREATE INDEX IF NOT EXISTS index_work_execution_workers_workerId ON work_execution_workers(workerId)")
+ installWorkExecutionTriggers(db)
+}}
+private const val WORK_EXECUTION_INSERT_TRIGGER="""CREATE TRIGGER IF NOT EXISTS validate_work_execution_parent_insert BEFORE INSERT ON work_executions FOR EACH ROW WHEN ((NEW.apartmentId IS NULL) = (NEW.serviceAreaId IS NULL)) BEGIN SELECT RAISE(ABORT, 'Work execution must belong to exactly one apartment or service area'); END"""
+private const val WORK_EXECUTION_UPDATE_TRIGGER="""CREATE TRIGGER IF NOT EXISTS validate_work_execution_parent_update BEFORE UPDATE OF apartmentId,serviceAreaId ON work_executions FOR EACH ROW WHEN ((NEW.apartmentId IS NULL) = (NEW.serviceAreaId IS NULL)) BEGIN SELECT RAISE(ABORT, 'Work execution must belong to exactly one apartment or service area'); END"""
+private const val WORK_EXECUTION_STATE_INSERT_TRIGGER="""CREATE TRIGGER IF NOT EXISTS validate_work_execution_state_insert BEFORE INSERT ON work_executions FOR EACH ROW WHEN NEW.state NOT IN ('done','active','not_started') BEGIN SELECT RAISE(ABORT, 'Unsupported work execution state'); END"""
+private const val WORK_EXECUTION_STATE_UPDATE_TRIGGER="""CREATE TRIGGER IF NOT EXISTS validate_work_execution_state_update BEFORE UPDATE OF state ON work_executions FOR EACH ROW WHEN NEW.state NOT IN ('done','active','not_started') BEGIN SELECT RAISE(ABORT, 'Unsupported work execution state'); END"""
+private const val WORK_EXECUTION_UNIT_INSERT_TRIGGER="""CREATE TRIGGER IF NOT EXISTS validate_work_execution_unit_quantity_insert BEFORE INSERT ON work_execution_units FOR EACH ROW WHEN NEW.quantity < 0 BEGIN SELECT RAISE(ABORT, 'Execution quantity cannot be negative'); END"""
+private const val WORK_EXECUTION_UNIT_UPDATE_TRIGGER="""CREATE TRIGGER IF NOT EXISTS validate_work_execution_unit_quantity_update BEFORE UPDATE OF quantity ON work_execution_units FOR EACH ROW WHEN NEW.quantity < 0 BEGIN SELECT RAISE(ABORT, 'Execution quantity cannot be negative'); END"""
+private fun installWorkExecutionTriggers(db:SupportSQLiteDatabase){db.execSQL(WORK_EXECUTION_INSERT_TRIGGER);db.execSQL(WORK_EXECUTION_UPDATE_TRIGGER);db.execSQL(WORK_EXECUTION_STATE_INSERT_TRIGGER);db.execSQL(WORK_EXECUTION_STATE_UPDATE_TRIGGER);db.execSQL(WORK_EXECUTION_UNIT_INSERT_TRIGGER);db.execSQL(WORK_EXECUTION_UNIT_UPDATE_TRIGGER)}
+
+@Database(entities=[SiteEntity::class,TowerEntity::class,ServiceAreaEntity::class,FloorEntity::class,ApartmentEntity::class,WorkerEntity::class,HvacWorkTaskEntity::class,AttendanceRecordEntity::class,AppStateEntity::class,TaskWorkerAssignmentEntity::class,SiteWorkTemplateEntity::class,WorkTemplateItemEntity::class,WorkTemplateOptionEntity::class,WorkExecutionEntity::class,WorkExecutionUnitEntity::class,WorkExecutionWorkerEntity::class],version=5,exportSchema=true)
 abstract class AppDatabase:RoomDatabase(){
  abstract fun site():SiteDao; abstract fun tower():TowerDao; abstract fun serviceArea():ServiceAreaDao; abstract fun floor():FloorDao
  abstract fun apartment():ApartmentDao; abstract fun worker():WorkerDao; abstract fun task():TaskDao; abstract fun taskAssignments():TaskWorkerAssignmentDao; abstract fun attendance():AttendanceDao
- abstract fun dashboard():DashboardDao; abstract fun appState():AppStateDao
- companion object{val CALLBACK=object:RoomDatabase.Callback(){override fun onCreate(db:SupportSQLiteDatabase){installFloorTriggers(db)}}}
+ abstract fun dashboard():DashboardDao; abstract fun appState():AppStateDao; abstract fun workExecution():WorkExecutionDao; abstract fun workExecutionWorkers():WorkExecutionWorkerDao
+ companion object{val CALLBACK=object:RoomDatabase.Callback(){override fun onCreate(db:SupportSQLiteDatabase){installFloorTriggers(db);installWorkExecutionTriggers(db)}}}
 }
 sealed interface AttendanceInsertResult{data object Saved:AttendanceInsertResult;data object DuplicateWorkerDay:AttendanceInsertResult}
 interface SiteleaderRepository{
@@ -164,7 +223,7 @@ interface SiteleaderRepository{
  fun observeWorkers(site:String):Flow<List<WorkerEntity>>; fun observeAttendance(site:String,date:Long):Flow<List<AttendanceRecordEntity>>; fun observeApartment(id:String):Flow<ApartmentEntity?>
  fun observeTasks(apartment:String):Flow<List<HvacWorkTaskEntity>>; fun observeAppState():Flow<AppStateEntity?>
  suspend fun saveAppState(v:AppStateEntity); suspend fun updateAppState(change:(AppStateEntity)->AppStateEntity):AppStateEntity; suspend fun restoreAppState():AppStateEntity
- fun observeTaskAssignments(taskId:String):Flow<List<TaskWorkerAssignmentEntity>>; suspend fun assignTaskToWorker(taskId:String,workerId:String,siteId:String); suspend fun unassignTask(taskId:String,workerId:String,siteId:String)
+ fun observeTaskAssignments(taskId:String):Flow<List<TaskWorkerAssignmentEntity>>; suspend fun assignTaskToWorker(taskId:String,workerId:String,siteId:String); suspend fun unassignTask(taskId:String,workerId:String,siteId:String); suspend fun addWorkExecution(v:WorkExecutionEntity); suspend fun assignExecutionToWorker(executionId:String,workerId:String,siteId:String); suspend fun unassignExecutionWorker(executionId:String,workerId:String,siteId:String)
  suspend fun addSite(v:SiteEntity); suspend fun addTower(v:TowerEntity)
  suspend fun addServiceArea(v:ServiceAreaEntity); suspend fun addFloor(v:FloorEntity); suspend fun addApartment(v:ApartmentEntity)
  suspend fun addWorker(v:WorkerEntity); suspend fun addTask(v:HvacWorkTaskEntity); suspend fun updateTaskStatus(id:String,status:String)
@@ -221,7 +280,7 @@ class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository{
   val today=LocalDate.now().toEpochDay()
   val record=db.attendance().byWorkerAndDay(workerId,siteId,today)
   require(record!=null && record.status in setOf(AttendanceStatus.PRESENT,AttendanceStatus.LATE)) { "Worker must have Present or Late attendance recorded for today before assignment." }
-  require(!db.taskAssignments().hasOtherUnfinishedTask(workerId,taskId)) { "Worker is already assigned to another unfinished task." }
+  require(!db.taskAssignments().hasOtherUnfinishedTask(workerId,taskId) && !db.workExecutionWorkers().hasUnfinishedAssignment(workerId)) { "Worker is already assigned to another unfinished task or execution." }
   val insertedRows=db.taskAssignments().insert(TaskWorkerAssignmentEntity(taskId,workerId))
   check(insertedRows!=-1L) { "Worker is already assigned to this task." }
   Unit
@@ -229,13 +288,34 @@ class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository{
  override suspend fun unassignTask(taskId:String,workerId:String,siteId:String) {
   require(db.taskAssignments().remove(taskId,workerId,siteId)==1) { "Worker assignment was not found in the active site." }
  }
+ override suspend fun addWorkExecution(v:WorkExecutionEntity){
+  require((v.apartmentId==null) xor (v.serviceAreaId==null)){"A work execution must belong to exactly one apartment or service area."}
+  require(v.state in setOf("done","active","not_started")){"Unsupported work execution state: ${v.state}"}
+  db.workExecution().insert(v)
+ }
+ override suspend fun assignExecutionToWorker(executionId:String,workerId:String,siteId:String)=db.withTransaction{
+  require(db.workExecution().siteIdForExecution(executionId)==siteId){"Execution does not belong to the active site."}
+  require(db.workExecution().stateForExecution(executionId) in setOf("not_started","active")){"Completed or missing executions cannot receive worker assignments."}
+  val worker=db.worker().byId(workerId)
+  require(worker!=null && worker.siteId==siteId && worker.active){"Worker does not belong to the active site or is inactive."}
+  val today=LocalDate.now().toEpochDay()
+  val attendance=db.attendance().byWorkerAndDay(workerId,siteId,today)
+  require(attendance!=null && attendance.status in setOf(AttendanceStatus.PRESENT,AttendanceStatus.LATE)){"Worker must have Present or Late attendance recorded for today before assignment."}
+  require(!db.taskAssignments().hasOtherUnfinishedTask(workerId,"") && !db.workExecution().hasOtherUnfinishedExecution(workerId,executionId)){"Worker is already assigned to another unfinished task or execution."}
+  check(db.workExecutionWorkers().insert(WorkExecutionWorkerEntity(executionId,workerId))!=-1L){"Worker is already assigned to this execution."}
+  Unit
+ }
+ override suspend fun unassignExecutionWorker(executionId:String,workerId:String,siteId:String){
+  require(db.workExecution().siteIdForExecution(executionId)==siteId){"Execution does not belong to the active site."}
+  require(db.workExecutionWorkers().remove(executionId,workerId)==1){"Worker assignment was not found in the active site."}
+ }
  override suspend fun addSite(v:SiteEntity)=db.site().insert(v); override suspend fun addTower(v:TowerEntity)=db.tower().insert(v)
  override suspend fun addServiceArea(v:ServiceAreaEntity)=db.serviceArea().insert(v)
  override suspend fun addFloor(v:FloorEntity){require((v.towerId==null) xor (v.serviceAreaId==null)){"A floor must belong to exactly one tower or service area."};db.floor().insert(v)}
  override suspend fun addApartment(v:ApartmentEntity)=db.apartment().insert(v); override suspend fun addWorker(v:WorkerEntity)=db.worker().insert(v)
  override suspend fun addTask(v:HvacWorkTaskEntity){require(v.status in HvacTaskStatus.all){"Unsupported HVAC task status: ${v.status}"};db.task().insert(v)}
  override suspend fun updateTaskStatus(id:String,status:String){require(status in HvacTaskStatus.all){"Unsupported HVAC task status: $status"};db.task().updateStatus(id,status,if(status==HvacTaskStatus.COMPLETED)System.currentTimeMillis() else null)}
- override suspend fun updateAttendanceStatus(workerId:String,date:Long,status:String):Int{require(status in AttendanceStatus.all){"Unsupported attendance status: $status"};db.attendance().updateStatus(workerId,date,status);return db.taskAssignments().unfinishedAssignmentCount(workerId)}
+ override suspend fun updateAttendanceStatus(workerId:String,date:Long,status:String):Int{require(status in AttendanceStatus.all){"Unsupported attendance status: $status"};db.attendance().updateStatus(workerId,date,status);return db.taskAssignments().unfinishedAssignmentCount(workerId)+db.workExecutionWorkers().unfinishedAssignmentCount(workerId)}
  override suspend fun addAttendance(v:AttendanceRecordEntity):AttendanceInsertResult{
   require(v.status in AttendanceStatus.all){"Unsupported attendance status: ${v.status}"}
   try{db.attendance().insert(v);return AttendanceInsertResult.Saved}catch(e:SQLiteConstraintException){
