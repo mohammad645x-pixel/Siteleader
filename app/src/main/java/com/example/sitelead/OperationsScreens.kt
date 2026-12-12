@@ -130,8 +130,17 @@ internal fun AttendanceScreen(
                 var menuExpanded by remember(task.id) { mutableStateOf(false) }
                 var selectedWorkerId by remember(task.id) { mutableStateOf("") }
                 val assignedWorkers = workerWorkLog.filter { it.taskId == task.id }
+                val assignedWorkerIds = assignedWorkers.mapTo(mutableSetOf()) { it.workerId }
+                val busyWorkerIds = workerWorkLog.asSequence()
+                    .filter { it.taskId != task.id && it.taskStatus in setOf(HvacTaskStatus.PENDING, HvacTaskStatus.IN_PROGRESS, HvacTaskStatus.ON_HOLD) }
+                    .map { it.workerId }
+                    .toSet()
+                val taskCanReceiveWorkers = task.status in setOf(HvacTaskStatus.PENDING, HvacTaskStatus.IN_PROGRESS, HvacTaskStatus.ON_HOLD)
                 val eligibleWorkers = workers.filter { worker ->
-                    recordsByWorker[worker.id]?.status in setOf(AttendanceStatus.PRESENT, AttendanceStatus.LATE)
+                    taskCanReceiveWorkers &&
+                        recordsByWorker[worker.id]?.status in setOf(AttendanceStatus.PRESENT, AttendanceStatus.LATE) &&
+                        worker.id !in assignedWorkerIds &&
+                        worker.id !in busyWorkerIds
                 }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -156,7 +165,7 @@ internal fun AttendanceScreen(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Box {
-                            OutlinedButton(onClick = { menuExpanded = true }, enabled = siteSelected && eligibleWorkers.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            OutlinedButton(onClick = { menuExpanded = true }, enabled = siteSelected && taskCanReceiveWorkers && eligibleWorkers.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                                 Text(workers.firstOrNull { it.id == selectedWorkerId }?.let { "${it.fullName} · ${it.employeeCode}" } ?: if (arabic) "اختر العامل" else "Choose worker")
                             }
                             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
@@ -170,10 +179,18 @@ internal fun AttendanceScreen(
                         }
                         Button(
                             onClick = { onAssignTask(task, selectedWorkerId); selectedWorkerId = "" },
-                            enabled = siteSelected && selectedWorkerId.isNotBlank() &&
-                                assignedWorkers.none { it.workerId == selectedWorkerId },
+                            enabled = siteSelected && taskCanReceiveWorkers && eligibleWorkers.any { it.id == selectedWorkerId },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) { Text(if (arabic) "إضافة عامل للمهمة" else "Add worker to task") }
+                        if (!taskCanReceiveWorkers) {
+                            Text(if (arabic) "لا يمكن إسناد عمال إلى مهمة مكتملة." else "Completed tasks cannot receive new worker assignments.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        } else if (eligibleWorkers.isEmpty()) {
+                            Text(
+                                if (arabic) "لا يوجد عامل متاح: يجب أن يكون حاضراً أو متأخراً، وألا تكون لديه مهمة أخرى غير مكتملة." else "No available worker: attendance must be Present or Late, and the worker must not have another unfinished task.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                         assignedWorkers.forEach { assignment ->
                             OutlinedButton(
                                 onClick = { onUnassignTask(task, assignment.workerId) },

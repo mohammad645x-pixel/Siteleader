@@ -162,6 +162,8 @@ class RoomHardeningTest{
   repo.assignTaskToWorker("task1","w1","s1")
   repo.assignTaskToWorker("task1","w2","s1")
   assertEquals(2,db.taskAssignments().forTask("task1").first().size)
+  assertEquals(2,db.taskAssignments().workLogForSite("s1").first().count { it.taskId=="task1" })
+  assertThrows(IllegalStateException::class.java){runBlocking{repo.assignTaskToWorker("task1","w1","s1")}}
   assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("task2","w1","s1")}}
   assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("task1","w3","s1")}}
   repo.unassignTask("task1","w1","s1")
@@ -171,6 +173,9 @@ class RoomHardeningTest{
   assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("task2","w2","s1")}}
   repo.unassignTask("task1","w2","s1")
   assertEquals(0,db.taskAssignments().forTask("task1").first().size)
+  repo.updateTaskStatus("task1",HvacTaskStatus.COMPLETED)
+  repo.assignTaskToWorker("task2","w1","s1")
+  assertEquals(listOf("w1"),db.taskAssignments().forTask("task2").first().map { it.workerId })
  }
  @Test fun absentLeaveAndMissingAttendanceCannotBeAssigned()=runBlocking{
   db.site().insert(SiteEntity("s","Site","S"));db.tower().insert(TowerEntity("t","s","Tower","T"))

@@ -106,6 +106,7 @@ data class WorkerWorkLogRow(
  @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:HvacWorkTaskEntity)
  @Query("UPDATE hvac_work_tasks SET status=:status,completedAt=:completedAt WHERE id=:id") suspend fun updateStatus(id:String,status:String,completedAt:Long?)
  @Query("""SELECT CASE WHEN tower.siteId IS NOT NULL THEN tower.siteId ELSE area.siteId END FROM hvac_work_tasks task INNER JOIN apartments apartment ON apartment.id=task.apartmentId INNER JOIN floors floor ON floor.id=apartment.floorId LEFT JOIN towers tower ON tower.id=floor.towerId LEFT JOIN service_areas area ON area.id=floor.serviceAreaId WHERE task.id=:taskId""") suspend fun siteIdForTask(taskId:String):String?
+ @Query("SELECT status FROM hvac_work_tasks WHERE id=:taskId") suspend fun statusForTask(taskId:String):String?
 }
 @Dao interface AttendanceDao { @Query("SELECT * FROM attendance_records WHERE siteId=:site AND workDate=:date ORDER BY workerId") fun forDay(site:String,date:Long):Flow<List<AttendanceRecordEntity>>; @Query("SELECT * FROM attendance_records WHERE workerId=:workerId AND siteId=:siteId AND workDate=:date LIMIT 1") suspend fun byWorkerAndDay(workerId:String,siteId:String,date:Long):AttendanceRecordEntity?; @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insert(v:AttendanceRecordEntity); @Query("UPDATE attendance_records SET status=:status WHERE workerId=:workerId AND workDate=:date") suspend fun updateStatus(workerId:String,date:Long,status:String) }
 @Dao interface AppStateDao { @Query("SELECT * FROM app_state WHERE id=1") fun observe():Flow<AppStateEntity?>; @Query("SELECT * FROM app_state WHERE id=1") suspend fun get():AppStateEntity?; @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun save(v:AppStateEntity) }
@@ -213,13 +214,16 @@ class RoomSiteleaderRepository(private val db:AppDatabase):SiteleaderRepository{
  }
  override suspend fun assignTaskToWorker(taskId:String,workerId:String,siteId:String) = db.withTransaction {
   require(db.task().siteIdForTask(taskId)==siteId) { "Task does not belong to the active site." }
+  val taskStatus=db.task().statusForTask(taskId)
+  require(taskStatus in setOf(HvacTaskStatus.PENDING,HvacTaskStatus.IN_PROGRESS,HvacTaskStatus.ON_HOLD)) { "Completed or missing tasks cannot receive worker assignments." }
   val worker=db.worker().byId(workerId)
   require(worker!=null && worker.siteId==siteId && worker.active) { "Worker does not belong to the active site or is inactive." }
   val today=LocalDate.now().toEpochDay()
   val record=db.attendance().byWorkerAndDay(workerId,siteId,today)
   require(record!=null && record.status in setOf(AttendanceStatus.PRESENT,AttendanceStatus.LATE)) { "Worker must have Present or Late attendance recorded for today before assignment." }
   require(!db.taskAssignments().hasOtherUnfinishedTask(workerId,taskId)) { "Worker is already assigned to another unfinished task." }
-  db.taskAssignments().insert(TaskWorkerAssignmentEntity(taskId,workerId))
+  val insertedRows=db.taskAssignments().insert(TaskWorkerAssignmentEntity(taskId,workerId))
+  check(insertedRows!=-1L) { "Worker is already assigned to this task." }
   Unit
  }
  override suspend fun unassignTask(taskId:String,workerId:String,siteId:String) {
