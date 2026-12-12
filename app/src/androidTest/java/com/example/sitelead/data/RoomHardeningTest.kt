@@ -24,6 +24,64 @@ class RoomHardeningTest{
  private lateinit var context:Context;private lateinit var db:AppDatabase
  @Before fun setUp(){context=ApplicationProvider.getApplicationContext();db=Room.inMemoryDatabaseBuilder(context,AppDatabase::class.java).addCallback(AppDatabase.CALLBACK).allowMainThreadQueries().build()}
  @After fun tearDown(){db.close()}
+
+ @Test fun populatedV4DatabaseMigratesToV5AndPreservesLegacyRowsAndAssignmentRules()=runBlocking{
+  val name="siteleader-v4-to-v5.db";context.deleteDatabase(name)
+  val old=Room.databaseBuilder(context,LegacyV4Database::class.java,name).allowMainThreadQueries().build()
+  val legacy=old.openHelper.writableDatabase
+  legacy.execSQL("INSERT INTO sites(id,name,code) VALUES('s1','Site One','S1')")
+  legacy.execSQL("INSERT INTO towers(id,siteId,name,code) VALUES('t1','s1','Tower One','T1')")
+  legacy.execSQL("INSERT INTO service_areas(id,siteId,name,code) VALUES('area1','s1','Pump Room','P1')")
+  legacy.execSQL("INSERT INTO floors(id,towerId,serviceAreaId,floorCode,displayName) VALUES('f1','t1',NULL,'GF','Ground')")
+  legacy.execSQL("INSERT INTO apartments(id,floorId,unitNumber) VALUES('a1','f1','101')")
+  legacy.execSQL("INSERT INTO workers(id,siteId,employeeCode,fullName,active) VALUES('w1','s1','W1','Worker One',1)")
+  legacy.execSQL("INSERT INTO workers(id,siteId,employeeCode,fullName,active) VALUES('w2','s1','W2','Worker Two',1)")
+  legacy.execSQL("INSERT INTO hvac_work_tasks(id,apartmentId,title,taskCode,status,scheduledDate,holdReason,completedAt) VALUES('legacy-task','a1','Legacy FCU','FCU','IN_PROGRESS',20000,NULL,NULL)")
+  legacy.execSQL("INSERT INTO task_worker_assignments(taskId,workerId,assignedAt) VALUES('legacy-task','w1',100)")
+  legacy.execSQL("INSERT INTO attendance_records(id,workerId,siteId,workDate,status) VALUES('att-w1','w1','s1',${LocalDate.now().toEpochDay()},'PRESENT')")
+  legacy.execSQL("INSERT INTO attendance_records(id,workerId,siteId,workDate,status) VALUES('att-w2','w2','s1',${LocalDate.now().toEpochDay()},'LATE')")
+  legacy.execSQL("INSERT INTO app_state(id,activeSiteId,activeParentId,activeParentType,activeFloorId,activeApartmentId) VALUES(1,'s1','t1','TOWER','f1','a1')")
+  old.close()
+
+  val upgraded=Room.databaseBuilder(context,AppDatabase::class.java,name)
+   .addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5)
+   .addCallback(AppDatabase.CALLBACK).allowMainThreadQueries().build()
+  try{
+   val sql=upgraded.openHelper.writableDatabase
+   assertEquals(1,sql.query("SELECT * FROM sites WHERE id='s1'").count)
+   assertEquals(1,sql.query("SELECT * FROM hvac_work_tasks WHERE id='legacy-task'").count)
+   assertEquals(1,sql.query("SELECT * FROM task_worker_assignments WHERE taskId='legacy-task' AND workerId='w1'").count)
+   assertEquals(1,sql.query("SELECT * FROM attendance_records WHERE workerId='w1'").count)
+   assertEquals("a1",upgraded.appState().get()?.activeApartmentId)
+   val expectedTables=listOf("site_work_templates","work_template_items","work_template_options","work_executions","work_execution_units","work_execution_workers")
+   expectedTables.forEach{table->assertEquals(1,sql.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='$table'").count)}
+
+   sql.execSQL("INSERT INTO site_work_templates(id,siteId,targetType) VALUES('tpl-a','s1','apartment')")
+   sql.execSQL("INSERT INTO site_work_templates(id,siteId,targetType) VALUES('tpl-s','s1','service_area')")
+   sql.execSQL("INSERT INTO work_template_items(id,templateId,itemKey,displayOrder,title,itemType,defaultUnitsCount) VALUES('item-a','tpl-a','duct',0,'Duct','unit_counter',0)")
+   sql.execSQL("INSERT INTO work_template_items(id,templateId,itemKey,displayOrder,title,itemType,defaultUnitsCount) VALUES('item-s','tpl-s','pump',0,'Pump','status_only',0)")
+   sql.execSQL("INSERT INTO work_template_options(id,itemId,optionKey,title,displayOrder) VALUES('opt-a','item-a','installed','Installed',0)")
+   assertThrows(SQLiteConstraintException::class.java){sql.execSQL("INSERT INTO work_executions(id,apartmentId,serviceAreaId,templateItemId,state,updatedAt) VALUES('invalid-none',NULL,NULL,'item-a','active',1)")}
+   assertThrows(SQLiteConstraintException::class.java){sql.execSQL("INSERT INTO work_executions(id,apartmentId,serviceAreaId,templateItemId,state,updatedAt) VALUES('invalid-both','a1','area1','item-a','active',1)")}
+   sql.execSQL("INSERT INTO work_executions(id,apartmentId,serviceAreaId,templateItemId,state,updatedAt) VALUES('exec-a','a1',NULL,'item-a','not_started',1)")
+   sql.execSQL("INSERT INTO work_executions(id,apartmentId,serviceAreaId,templateItemId,state,updatedAt) VALUES('exec-s',NULL,'area1','item-s','active',1)")
+   assertThrows(SQLiteConstraintException::class.java){sql.execSQL("INSERT INTO work_execution_units(id,executionId,optionId,unitLabel,quantity) VALUES('bad-qty','exec-a',NULL,'duct',-1)")}
+   sql.execSQL("INSERT INTO work_execution_units(id,executionId,optionId,unitLabel,quantity) VALUES('unit-1','exec-a','opt-a','duct',3)")
+
+   val repo=RoomSiteleaderRepository(upgraded)
+   assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignExecutionToWorker("exec-a","w1","s1")}}
+   sql.execSQL("UPDATE hvac_work_tasks SET status='COMPLETED',completedAt=2 WHERE id='legacy-task'")
+   repo.assignExecutionToWorker("exec-a","w1","s1")
+   repo.assignExecutionToWorker("exec-a","w2","s1")
+   assertEquals(2,sql.query("SELECT * FROM work_execution_workers WHERE executionId='exec-a'").count)
+   assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignExecutionToWorker("exec-s","w1","s1")}}
+   assertThrows(IllegalArgumentException::class.java){runBlocking{repo.assignTaskToWorker("legacy-task","w1","s1")}}
+   repo.unassignExecutionWorker("exec-a","w1","s1")
+   repo.assignExecutionToWorker("exec-s","w1","s1")
+   assertEquals(1,sql.query("SELECT * FROM work_execution_workers WHERE executionId='exec-s' AND workerId='w1'").count)
+  }finally{upgraded.close();context.deleteDatabase(name)}
+ }
+
  @Test fun duplicateWorkerDateIsMappedWithoutCrash()=runBlocking{
   db.site().insert(SiteEntity("s","Site","S"));db.worker().insert(WorkerEntity("w","s","W1","Worker"));val repo=RoomSiteleaderRepository(db)
   val a=AttendanceRecordEntity("a1","w","s",20000L,AttendanceStatus.PRESENT)
@@ -212,3 +270,6 @@ data class LegacyV3HvacWorkTaskEntity(
 )
 @Database(entities=[SiteEntity::class,TowerEntity::class,ServiceAreaEntity::class,FloorEntity::class,ApartmentEntity::class,WorkerEntity::class,LegacyV3HvacWorkTaskEntity::class,AttendanceRecordEntity::class,AppStateEntity::class],version=3,exportSchema=false)
 abstract class LegacyV3Database:RoomDatabase()
+
+@Database(entities=[SiteEntity::class,TowerEntity::class,ServiceAreaEntity::class,FloorEntity::class,ApartmentEntity::class,WorkerEntity::class,HvacWorkTaskEntity::class,AttendanceRecordEntity::class,AppStateEntity::class,TaskWorkerAssignmentEntity::class],version=4,exportSchema=false)
+abstract class LegacyV4Database:RoomDatabase()
