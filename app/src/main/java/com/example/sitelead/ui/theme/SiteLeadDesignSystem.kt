@@ -1,5 +1,6 @@
 package com.example.sitelead.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -10,17 +11,20 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.sp
 import com.example.sitelead.R
 
+/**
+ * Native Compose tokens mirrored from docs/docs/stitch/sitelead_design_system.md.
+ * Keep presentation tokens independent from Room/business rules.
+ */
 object SiteLeadColors {
     val Primary = Color(0xFF004AC6)
     val PrimaryContainer = Color(0xFF2563EB)
     val Secondary = Color(0xFF495C95)
     val Background = Color(0xFFF5F7FB)
-    val Surface = Color(0xFFFFFFFF)
+    val Surface = Color(0xFFFAF8FF)
     val SurfaceLowest = Color(0xFFFFFFFF)
     val SurfaceLow = Color(0xFFF3F3FE)
     val SurfaceContainer = Color(0xFFEDEDF9)
@@ -41,6 +45,17 @@ object SiteLeadColors {
     val Error = Color(0xFFBA1A1A)
     val ErrorContainer = Color(0xFFFFDAD6)
     val OnErrorContainer = Color(0xFF93000A)
+    val DarkBackground = Color(0xFF11131B)
+    val DarkSurface = Color(0xFF11131B)
+    val DarkSurfaceLowest = Color(0xFF0C0E16)
+    val DarkSurfaceLow = Color(0xFF191B23)
+    val DarkSurfaceContainer = Color(0xFF1D1F27)
+    val DarkSurfaceHigh = Color(0xFF282A32)
+    val DarkSurfaceHighest = Color(0xFF32343D)
+    val DarkOnSurface = Color(0xFFE1E2ED)
+    val DarkOnSurfaceVariant = Color(0xFFC3C6D7)
+    val DarkOutline = Color(0xFF8D90A0)
+    val DarkOutlineVariant = Color(0xFF434655)
 }
 
 private val Cairo = FontFamily(
@@ -56,12 +71,16 @@ private val PlexArabic = FontFamily(
 val SiteLeadNumberFont = FontFamily(Font(R.font.red_hat_mono_variable, FontWeight.Medium))
 
 val SiteLeadCardShape = RoundedCornerShape(16.dp)
+val SiteLeadInnerShape = RoundedCornerShape(12.dp)
 
 object SiteLeadSpacing {
     val x1 = 4.dp
     val x2 = 8.dp
     val x3 = 12.dp
     val x4 = 16.dp
+    val x6 = 24.dp
+    val section = 32.dp
+    val pageMargin = 16.dp
 }
 
 private val SiteLeadTypography = Typography(
@@ -70,7 +89,7 @@ private val SiteLeadTypography = Typography(
     displaySmall = TextStyle(fontFamily = Cairo, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 32.sp),
     headlineLarge = TextStyle(fontFamily = Cairo, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 32.sp),
     headlineMedium = TextStyle(fontFamily = Cairo, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 28.sp),
-    headlineSmall = TextStyle(fontFamily = Cairo, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 26.sp),
+    headlineSmall = TextStyle(fontFamily = Cairo, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 28.sp),
     titleLarge = TextStyle(fontFamily = Cairo, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 26.sp),
     titleMedium = TextStyle(fontFamily = Cairo, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 24.sp),
     titleSmall = TextStyle(fontFamily = Cairo, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 20.sp),
@@ -86,25 +105,33 @@ private val SiteLeadTypography = Typography(
 fun SiteLeadTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
     val colors = if (darkTheme) {
         darkColorScheme(
-            primary = Color(0xFF9DBBFF),
-            onPrimary = Color(0xFF082B70),
-            primaryContainer = Color(0xFF2563EB),
+            primary = Color(0xFFB4C5FF),
+            onPrimary = Color(0xFF002A78),
+            primaryContainer = SiteLeadColors.PrimaryContainer,
             onPrimaryContainer = Color(0xFFEEEFFF),
             secondary = Color(0xFFB4C5FF),
             onSecondary = Color(0xFF182D63),
             secondaryContainer = Color(0xFF33467E),
             onSecondaryContainer = Color(0xFFA4B6F5),
-            background = Color(0xFF10141E),
-            onBackground = Color(0xFFE1E2ED),
-            surface = Color(0xFF1A2130),
-            onSurface = Color(0xFFE1E2ED),
-            surfaceVariant = Color(0xFF303B50),
-            onSurfaceVariant = Color(0xFFC4CCDC),
-            outline = Color(0xFF8793A8),
-            outlineVariant = Color(0xFF3A465B),
+            tertiary = Color(0xFFFFB596),
+            onTertiary = Color(0xFF581E00),
+            tertiaryContainer = Color(0xFFBC4800),
+            onTertiaryContainer = Color(0xFFFFEDE6),
+            background = SiteLeadColors.DarkBackground,
+            onBackground = SiteLeadColors.DarkOnSurface,
+            surface = SiteLeadColors.DarkSurface,
+            onSurface = SiteLeadColors.DarkOnSurface,
+            surfaceVariant = Color(0xFF434655),
+            onSurfaceVariant = SiteLeadColors.DarkOnSurfaceVariant,
+            outline = SiteLeadColors.DarkOutline,
+            outlineVariant = SiteLeadColors.DarkOutlineVariant,
             error = Color(0xFFFFB4AB),
+            onError = Color(0xFF690005),
             errorContainer = Color(0xFF93000A),
-            onErrorContainer = Color(0xFFFFDAD6)
+            onErrorContainer = Color(0xFFFFDAD6),
+            inverseSurface = SiteLeadColors.DarkOnSurface,
+            inverseOnSurface = Color(0xFF2E3039),
+            inversePrimary = Color(0xFF0053DB)
         )
     } else {
         lightColorScheme(
@@ -116,6 +143,14 @@ fun SiteLeadTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
             onSecondary = Color.White,
             secondaryContainer = Color(0xFFACBFFF),
             onSecondaryContainer = Color(0xFF394C84),
+            tertiary = Color(0xFF943700),
+            onTertiary = Color.White,
+            tertiaryContainer = Color(0xFFBC4800),
+            onTertiaryContainer = Color(0xFFFFEDE6),
+            error = SiteLeadColors.Error,
+            onError = Color.White,
+            errorContainer = SiteLeadColors.ErrorContainer,
+            onErrorContainer = SiteLeadColors.OnErrorContainer,
             background = SiteLeadColors.Background,
             onBackground = SiteLeadColors.OnSurface,
             surface = SiteLeadColors.Surface,
@@ -124,9 +159,9 @@ fun SiteLeadTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
             onSurfaceVariant = SiteLeadColors.OnSurfaceVariant,
             outline = SiteLeadColors.Outline,
             outlineVariant = SiteLeadColors.OutlineVariant,
-            error = SiteLeadColors.Error,
-            errorContainer = SiteLeadColors.ErrorContainer,
-            onErrorContainer = SiteLeadColors.OnErrorContainer
+            inverseSurface = Color(0xFF2E3039),
+            inverseOnSurface = Color(0xFFF0F0FB),
+            inversePrimary = Color(0xFFB4C5FF)
         )
     }
     MaterialTheme(colorScheme = colors, typography = SiteLeadTypography, content = content)
