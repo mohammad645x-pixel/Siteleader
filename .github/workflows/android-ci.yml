@@ -160,9 +160,6 @@ jobs:
         run: |
           gradle kspDebugKotlin --no-daemon
           test -s app/schemas/com.example.sitelead.data.AppDatabase/4.json
-          echo '--- ROOM_SCHEMA_V4_BEGIN ---'
-          cat app/schemas/com.example.sitelead.data.AppDatabase/4.json
-          echo '--- ROOM_SCHEMA_V4_END ---'
 
       - name: Assemble debug smoke-test APK
         run: gradle assembleDebug --no-daemon
