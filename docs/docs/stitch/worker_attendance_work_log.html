@@ -1,0 +1,697 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Worker Attendance &amp; Work Log — SiteLead</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#166534',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#0284C7',
+        'on-info': '#131313',
+        'info-container': '#E0F2FE',
+        'on-info-container': '#075985',
+        'light-primary': '#004AC6',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2563EB',
+        'light-on-primary-container': '#EEEFFF',
+        'light-secondary': '#495C95',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#ACBFFF',
+        'light-on-secondary-container': '#394C84',
+        'light-tertiary': '#943700',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#BC4800',
+        'light-on-tertiary-container': '#FFEDE6',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FB',
+        'light-on-background': '#191B23',
+        'light-surface': '#FAF8FF',
+        'light-surface-dim': '#D9D9E5',
+        'light-surface-bright': '#FAF8FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3FE',
+        'light-surface-container': '#EDEDF9',
+        'light-surface-container-high': '#E7E7F3',
+        'light-surface-container-highest': '#E1E2ED',
+        'light-on-surface': '#191B23',
+        'light-surface-variant': '#DFE1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737686',
+        'light-outline-variant': '#C3C6D7',
+        'light-inverse-surface': '#2E3039',
+        'light-inverse-on-surface': '#F0F0FB',
+        'light-inverse-primary': '#B4C5FF',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002A78',
+        'dark-primary-container': '#2563EB',
+        'dark-on-primary-container': '#EEEFFF',
+        'dark-secondary': '#B4C5FF',
+        'dark-on-secondary': '#182D63',
+        'dark-secondary-container': '#33467E',
+        'dark-on-secondary-container': '#A4B6F5',
+        'dark-tertiary': '#FFB596',
+        'dark-on-tertiary': '#581E00',
+        'dark-tertiary-container': '#BC4800',
+        'dark-on-tertiary-container': '#FFEDE6',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E1E2ED',
+        'dark-surface': '#11131B',
+        'dark-surface-dim': '#11131B',
+        'dark-surface-bright': '#373942',
+        'dark-surface-container-lowest': '#0C0E16',
+        'dark-surface-container-low': '#191B23',
+        'dark-surface-container': '#1D1F27',
+        'dark-surface-container-high': '#282A32',
+        'dark-surface-container-highest': '#32343D',
+        'dark-on-surface': '#E1E2ED',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C3C6D7',
+        'dark-outline': '#8D90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#E1E2ED',
+        'dark-inverse-on-surface': '#2E3039',
+        'dark-inverse-primary': '#0053DB',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Cairo"', 'sans-serif'],
+        'headline': ['"Cairo"', 'sans-serif'],
+        'title': ['"Cairo"', 'sans-serif'],
+        'body': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'label': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-surface font-body antialiased">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto bg-light-background flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top App Shell Header (Identical to DailyDashboard) -->
+    <header class="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <div class="w-10 h-10 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">ac_unit</span>
+        </div>
+        <div class="min-w-0">
+          <button type="button" onclick="cycleSite()" class="flex items-center gap-gutter-xs text-left focus-visible:outline-none">
+            <span id="active-site-name" class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Business Tower Complex</span>
+            <span class="material-symbols-outlined text-body-lg text-light-on-surface-variant shrink-0" aria-hidden="true">expand_more</span>
+          </button>
+          <p class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Mon, Dec 7 · Morning Shift</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <button id="lang-toggle-btn" type="button" onclick="toggleLanguage()" aria-label="Switch Language" class="inline-flex items-center justify-center gap-gutter-xs min-h-9 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-lg text-light-primary" aria-hidden="true">translate</span>
+          <span id="lang-toggle-label" class="font-label text-label-sm" data-design-text-token="label-sm">عربي</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-page-margin pt-gutter-lg flex flex-col gap-gutter-xl">
+
+      <!-- Page Title & Attendance Summary -->
+      <section aria-label="Workers &amp; Work Log Summary" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Workers &amp; Work Log</h1>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Cumulative Log</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-gutter-sm items-stretch">
+          <article data-component-id="card-stat" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md flex flex-col items-center justify-center gap-gutter-xs">
+            <span id="count-present" class="font-headline text-headline-lg text-success tabular-nums" data-design-text-token="headline-lg">14</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Present</span>
+          </article>
+
+          <article data-component-id="card-stat" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md flex flex-col items-center justify-center gap-gutter-xs">
+            <span id="count-late" class="font-headline text-headline-lg text-light-error tabular-nums" data-design-text-token="headline-lg">2</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Absent</span>
+          </article>
+
+          <article data-component-id="card-stat" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md flex flex-col items-center justify-center gap-gutter-xs">
+            <span id="count-left" class="font-headline text-headline-lg text-light-primary tabular-nums" data-design-text-token="headline-lg">186</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Apts Done</span>
+          </article>
+        </div>
+
+        <!-- Zero-Typing Bulk Check-in Controls -->
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" onclick="markAllPresent()" class="inline-flex items-center justify-center gap-gutter-xs min-h-12 px-gutter-md py-gutter-sm rounded-full bg-light-primary text-light-on-primary font-label hover:bg-light-primary-container active:scale-95 transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">done_all</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Mark All Present</span>
+          </button>
+
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" onclick="openNewWorkerSheet()" class="inline-flex items-center justify-center gap-gutter-xs min-h-12 px-gutter-md py-gutter-sm rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label hover:bg-light-surface-container-low active:scale-95 transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">person_add</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Add Worker</span>
+          </button>
+        </div>
+
+        <!-- Toast Feedback -->
+        <div id="attendance-toast" class="hidden items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-md bg-light-inverse-surface text-light-inverse-on-surface">
+          <span id="attendance-toast-text" class="font-body text-body-md" data-design-text-token="body-md"></span>
+          <span class="material-symbols-outlined text-body-lg text-success" aria-hidden="true">check_circle</span>
+        </div>
+      </section>
+
+      <!-- Filter Chips (No search typing needed) -->
+      <section aria-label="Filter Workers" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm overflow-x-auto pb-gutter-xs" role="tablist" aria-label="Filter Workers List">
+          <button data-component-id="chip-filter-selected" data-component-type="chip" data-component-variant="filter" aria-pressed="true" type="button" onclick="filterWorkers(&#39;all&#39;, this)" class="worker-filter shrink-0 inline-flex items-center gap-gutter-xs min-h-10 px-gutter-lg py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label transition-colors duration-state-change">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">All (6)</span>
+          </button>
+
+          <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" onclick="filterWorkers(&#39;present&#39;, this)" class="worker-filter shrink-0 inline-flex items-center gap-gutter-xs min-h-10 px-gutter-lg py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label transition-colors duration-state-change">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Present</span>
+          </button>
+
+          <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" onclick="filterWorkers(&#39;pending&#39;, this)" class="worker-filter shrink-0 inline-flex items-center gap-gutter-xs min-h-10 px-gutter-lg py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label transition-colors duration-state-change">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Absent</span>
+          </button>
+        </div>
+
+        <!-- Workers Attendance Cards -->
+        <div class="flex flex-col gap-gutter-md">
+
+          <!-- Worker 1 -->
+          <article data-component-id="card-worker" data-component-type="card" data-component-variant="action" data-status="present" class="worker-card bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="w-10 h-10 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-label text-label-lg shrink-0">AM</span>
+                <div class="min-w-0">
+                  <h2 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Ahmed Mansour</h2>
+                  <button type="button" onclick="openAssignSheet(this, &#39;Ahmed Mansour&#39;)" class="inline-flex items-center gap-gutter-xs mt-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-info-container text-on-info-container font-label text-label-sm">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">apartment</span>
+                    <span class="worker-location font-label text-label-sm" data-design-text-token="label-sm">B3 · Apt 304</span>
+                  </button>
+                </div>
+              </div>
+              <div class="flex flex-col items-end gap-gutter-xs shrink-0">
+                <span class="worker-badge px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Present</span>
+                <span class="worker-time font-label text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">42 Apts Done</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-gutter-xs">
+              <button type="button" onclick="setWorkerStatus(this, &#39;present&#39;, &#39;Present&#39;, &#39;42 Apts Done&#39;)" class="min-h-10 rounded-full bg-success-container text-on-success-container font-label text-label-sm transition-colors duration-state-change">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Present</span>
+              </button>
+              <button type="button" onclick="setWorkerStatus(this, &#39;pending&#39;, &#39;Absent&#39;, &#39;42 Apts Done&#39;)" class="min-h-10 rounded-full bg-light-surface-container-low text-light-on-surface font-label text-label-sm hover:bg-light-surface-container transition-colors duration-state-change">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Absent</span>
+              </button>
+              <button type="button" onclick="openHistorySheet(&#39;Ahmed Mansour&#39;, &#39;42 Apts · 98 Units&#39;)" class="min-h-10 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Work Log</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- Worker 2 -->
+          <article data-component-id="card-worker" data-component-type="card" data-component-variant="action" data-status="present" class="worker-card bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="w-10 h-10 rounded-full bg-info text-on-info flex items-center justify-center font-label text-label-lg shrink-0">MH</span>
+                <div class="min-w-0">
+                  <h2 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Mohamed Hassan</h2>
+                  <button type="button" onclick="openAssignSheet(this, &#39;Mohamed Hassan&#39;)" class="inline-flex items-center gap-gutter-xs mt-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-info-container text-on-info-container font-label text-label-sm">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">apartment</span>
+                    <span class="worker-location font-label text-label-sm" data-design-text-token="label-sm">B3 · Apt 304</span>
+                  </button>
+                </div>
+              </div>
+              <div class="flex flex-col items-end gap-gutter-xs shrink-0">
+                <span class="worker-badge px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Present</span>
+                <span class="worker-time font-label text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">36 Apts Done</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-gutter-xs">
+              <button type="button" onclick="setWorkerStatus(this, &#39;present&#39;, &#39;Present&#39;, &#39;36 Apts Done&#39;)" class="min-h-10 rounded-full bg-success-container text-on-success-container font-label text-label-sm transition-colors duration-state-change">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Present</span>
+              </button>
+              <button type="button" onclick="setWorkerStatus(this, &#39;pending&#39;, &#39;Absent&#39;, &#39;36 Apts Done&#39;)" class="min-h-10 rounded-full bg-light-surface-container-low text-light-on-surface font-label text-label-sm hover:bg-light-surface-container transition-colors duration-state-change">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Absent</span>
+              </button>
+              <button type="button" onclick="openHistorySheet(&#39;Mohamed Hassan&#39;, &#39;36 Apts · Central Duct&#39;)" class="min-h-10 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Work Log</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- Worker 3 (Absent) -->
+          <article data-component-id="card-worker" data-component-type="card" data-component-variant="action" data-status="pending" class="worker-card bg-light-surface-container-lowest border border-dashed border-warning rounded-lg p-gutter-md flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="w-10 h-10 rounded-full bg-warning-container text-on-warning-container flex items-center justify-center font-label text-label-lg shrink-0">KA</span>
+                <div class="min-w-0">
+                  <h2 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Khaled Al-Otaibi</h2>
+                  <button type="button" onclick="openAssignSheet(this, &#39;Khaled Al-Otaibi&#39;)" class="inline-flex items-center gap-gutter-xs mt-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-primary font-label text-label-sm">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">add_location_alt</span>
+                    <span class="worker-location font-label text-label-sm" data-design-text-token="label-sm">Assign Apt</span>
+                  </button>
+                </div>
+              </div>
+              <div class="flex flex-col items-end gap-gutter-xs shrink-0">
+                <span class="worker-badge px-gutter-sm py-gutter-xs rounded-full bg-light-error-container text-light-on-error-container font-label text-label-sm" data-design-text-token="label-sm">Absent</span>
+                <span class="worker-time font-label text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">29 Apts Done</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-gutter-xs">
+              <button type="button" onclick="setWorkerStatus(this, &#39;present&#39;, &#39;Present&#39;, &#39;29 Apts Done&#39;)" class="min-h-10 rounded-full bg-light-surface-container-low text-light-on-surface font-label text-label-sm transition-colors duration-state-change">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Present</span>
+              </button>
+              <button type="button" onclick="setWorkerStatus(this, &#39;pending&#39;, &#39;Absent&#39;, &#39;29 Apts Done&#39;)" class="min-h-10 rounded-full bg-light-error-container text-light-on-error-container font-label text-label-sm transition-colors duration-state-change">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Absent</span>
+              </button>
+              <button type="button" onclick="openHistorySheet(&#39;Khaled Al-Otaibi&#39;, &#39;29 Apts · Copper Brazing&#39;)" class="min-h-10 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Work Log</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- Worker 4 -->
+          <article data-component-id="card-worker" data-component-type="card" data-component-variant="action" data-status="present" class="worker-card bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-md flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="w-10 h-10 rounded-full bg-info-container text-on-info-container flex items-center justify-center font-label text-label-lg shrink-0">SD</span>
+                <div class="min-w-0">
+                  <h2 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Saad Al-Dosari</h2>
+                  <button type="button" onclick="openAssignSheet(this, &#39;Saad Al-Dosari&#39;)" class="inline-flex items-center gap-gutter-xs mt-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-info-container text-on-info-container font-label text-label-sm">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">apartment</span>
+                    <span class="worker-location font-label text-label-sm" data-design-text-token="label-sm">B1 · Apt 102</span>
+                  </button>
+                </div>
+              </div>
+              <div class="flex flex-col items-end gap-gutter-xs shrink-0">
+                <span class="worker-badge px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Present</span>
+                <span class="worker-time font-label text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">31 Apts Done</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-gutter-xs">
+              <button type="button" onclick="setWorkerStatus(this, &#39;present&#39;, &#39;Present&#39;, &#39;31 Apts Done&#39;)" class="min-h-10 rounded-full bg-success-container text-on-success-container font-label text-label-sm transition-colors duration-state-change">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Present</span>
+              </button>
+              <button type="button" onclick="setWorkerStatus(this, &#39;pending&#39;, &#39;Absent&#39;, &#39;31 Apts Done&#39;)" class="min-h-10 rounded-full bg-light-surface-container-low text-light-on-surface font-label text-label-sm hover:bg-light-surface-container transition-colors duration-state-change">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Absent</span>
+              </button>
+              <button type="button" onclick="openHistorySheet(&#39;Saad Al-Dosari&#39;, &#39;31 Apts · Split Tech&#39;)" class="min-h-10 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Work Log</span>
+              </button>
+            </div>
+          </article>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (Identical shell to DailyDashboard, active = Workers) -->
+    <nav aria-label="Main Navigation" class="sticky bottom-0 z-30 w-full bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md py-gutter-sm grid grid-cols-4 gap-gutter-xs mt-gutter-lg">
+      <a href="../daily-dashboard/DailyDashboard.html" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-md text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">dashboard</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Today</span>
+      </a>
+      <a href="#workers" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-md text-light-primary">
+        <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">groups</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Workers</span>
+      </a>
+      <a href="../tower-select/TowerSelect.html" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-md text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">assignment</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Tasks</span>
+      </a>
+      <a href="../daily-report/DailyReport.html" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-md text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">description</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Reports</span>
+      </a>
+    </nav>
+
+  </div>
+
+  <script>
+    const sites = ['Business Tower Complex', 'Al-Noor Specialist Hospital', 'Al-Waha Central Mall'];
+    let siteIndex = 0;
+
+    function cycleSite() {
+      siteIndex = (siteIndex + 1) % sites.length;
+      document.getElementById('active-site-name').textContent = sites[siteIndex];
+      showToast('Switched to site: ' + sites[siteIndex]);
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('attendance-toast');
+      document.getElementById('attendance-toast-text').textContent = msg;
+      box.classList.remove('hidden');
+      box.classList.add('flex');
+    }
+
+    function setWorkerStatus(btn, status, label, timeText) {
+      const card = btn.closest('.worker-card');
+      card.setAttribute('data-status', status);
+      const badge = card.querySelector('.worker-badge');
+      const timeEl = card.querySelector('.worker-time');
+      badge.textContent = label;
+      timeEl.textContent = timeText;
+
+      badge.classList.remove('bg-success-container', 'text-on-success-container', 'bg-warning-container', 'text-on-warning-container', 'bg-info-container', 'text-on-info-container', 'bg-light-error-container', 'text-light-on-error-container');
+      if (status === 'present') {
+        badge.classList.add('bg-success-container', 'text-on-success-container');
+      } else if (status === 'left') {
+        badge.classList.add('bg-info-container', 'text-on-info-container');
+      } else {
+        badge.classList.add('bg-light-error-container', 'text-light-on-error-container');
+      }
+
+      showToast('Status updated: ' + label);
+    }
+
+    function markAllPresent() {
+      document.querySelectorAll('.worker-card[data-status="pending"]').forEach(card => {
+        const firstBtn = card.querySelector('button');
+        setWorkerStatus(firstBtn, 'present', 'Present', 'Checked in 08:25 AM');
+      });
+      document.getElementById('count-present').textContent = '15';
+      document.getElementById('count-late').textContent = '0';
+      showToast('All workers marked present with one tap');
+    }
+
+    function filterWorkers(status, btn) {
+      document.querySelectorAll('.worker-filter').forEach(el => {
+        el.setAttribute('aria-pressed', 'false');
+        el.classList.remove('bg-light-primary', 'text-light-on-primary');
+        el.classList.add('bg-light-surface-container-lowest', 'border', 'border-light-outline-variant', 'text-light-on-surface');
+      });
+      btn.setAttribute('aria-pressed', 'true');
+      btn.classList.remove('bg-light-surface-container-lowest', 'border', 'border-light-outline-variant', 'text-light-on-surface');
+      btn.classList.add('bg-light-primary', 'text-light-on-primary');
+
+      document.querySelectorAll('.worker-card').forEach(card => {
+        if (status === 'all' || card.getAttribute('data-status') === status) {
+          card.classList.remove('hidden');
+          card.classList.add('flex');
+        } else {
+          card.classList.add('hidden');
+          card.classList.remove('flex');
+        }
+      });
+    }
+
+    let activeAssignBtn = null;
+    let activeWorkerName = '';
+
+    function openAssignSheet(btn, workerName) {
+      activeAssignBtn = btn;
+      activeWorkerName = workerName;
+      document.getElementById('assign-worker-title').textContent = 'Assign Apt to ' + workerName;
+      const sheet = document.getElementById('assign-location-sheet');
+      sheet.classList.remove('hidden');
+      sheet.classList.add('flex');
+    }
+
+    function closeAssignSheet() {
+      const sheet = document.getElementById('assign-location-sheet');
+      sheet.classList.add('hidden');
+      sheet.classList.remove('flex');
+    }
+
+    function assignWorkerLocation(locationLabel) {
+      if (activeAssignBtn) {
+        activeAssignBtn.className = 'inline-flex items-center gap-gutter-xs mt-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-info-container text-on-info-container font-label text-label-sm';
+        activeAssignBtn.querySelector('.worker-location').textContent = locationLabel;
+      }
+      closeAssignSheet();
+      showToast('Assigned ' + activeWorkerName + ' to ' + locationLabel + ' (synced to Apt)');
+    }
+  </script>
+
+  <!-- Quick Assign Location Bottom Sheet -->
+  <div id="assign-location-sheet" class="hidden fixed inset-0 z-30 bg-light-on-surface/40 items-end justify-center" role="dialog" aria-modal="true" aria-label="Assign Apartment to Worker">
+    <div class="w-full max-w-md bg-light-surface-container-lowest rounded-t-xl border-t border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div>
+          <h2 id="assign-worker-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Assign Apartment to Worker</h2>
+          <p class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Select from Excel · Syncs automatically with Apartment</p>
+        </div>
+        <button type="button" onclick="closeAssignSheet()" aria-label="Close" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-low text-light-on-surface">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-gutter-xs">
+        <button type="button" onclick="assignWorkerLocation(&#39;B3 · Apt 304&#39;)" class="p-gutter-md rounded-lg bg-light-surface-container-lowest border border-dashed border-light-primary text-left flex flex-col gap-gutter-xs">
+          <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">B3 · Apt 304</span>
+          <span class="font-label text-label-sm text-light-primary" data-design-text-token="label-sm">Duct + Indoor Units</span>
+        </button>
+        <button type="button" onclick="assignWorkerLocation(&#39;B3 · Apt 305&#39;)" class="p-gutter-md rounded-lg bg-light-surface-container-low border border-light-outline-variant text-left flex flex-col gap-gutter-xs">
+          <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">B3 · Apt 305</span>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Copper Piping</span>
+        </button>
+        <button type="button" onclick="assignWorkerLocation(&#39;B1 · Apt 201&#39;)" class="p-gutter-md rounded-lg bg-light-surface-container-low border border-light-outline-variant text-left flex flex-col gap-gutter-xs">
+          <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">B1 · Apt 201</span>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Drain &amp; Insulation</span>
+        </button>
+        <button type="button" onclick="assignWorkerLocation(&#39;North Roof&#39;)" class="p-gutter-md rounded-lg bg-light-surface-container-low border border-light-outline-variant text-left flex flex-col gap-gutter-xs">
+          <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">North Roof</span>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Chiller · Service Zone</span>
+        </button>
+      </div>
+
+      <button type="button" onclick="closeAssignSheet()" class="w-full min-h-11 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-lg">
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Cancel</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- New Worker Quick Add Bottom Sheet (Name + Specialty Only) -->
+  <div id="new-worker-sheet" class="hidden fixed inset-0 z-30 bg-light-on-surface/40 items-end justify-center" role="dialog" aria-modal="true" aria-label="Add New Worker">
+    <div class="w-full max-w-md bg-light-surface-container-lowest rounded-t-xl border-t border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div>
+          <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Add New Worker</h2>
+          <p class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Name &amp; trade only · Added to attendance list</p>
+        </div>
+        <button type="button" onclick="closeNewWorkerSheet()" aria-label="Close" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-low text-light-on-surface">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-gutter-xs">
+        <label for="new-worker-name" class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Worker Name</label>
+        <input id="new-worker-name" type="text" placeholder="e.g., Saeed Al-Ghamdi" class="w-full min-h-11 px-gutter-md rounded-lg bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-body text-body-md focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+      </div>
+
+      <div class="flex flex-col gap-gutter-xs">
+        <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Trade / Specialty</span>
+        <div class="flex flex-wrap gap-gutter-xs">
+          <button type="button" onclick="selectWorkerRole(this, &#39;Duct Tech&#39;)" class="role-chip inline-flex items-center min-h-9 px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-sm">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Duct Tech</span>
+          </button>
+          <button type="button" onclick="selectWorkerRole(this, &#39;Copper Tech&#39;)" class="role-chip inline-flex items-center min-h-9 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-sm">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Copper Tech</span>
+          </button>
+          <button type="button" onclick="selectWorkerRole(this, &#39;Units Tech&#39;)" class="role-chip inline-flex items-center min-h-9 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-sm">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Units Tech</span>
+          </button>
+          <button type="button" onclick="selectWorkerRole(this, &#39;Helper&#39;)" class="role-chip inline-flex items-center min-h-9 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-sm">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Helper</span>
+          </button>
+        </div>
+      </div>
+
+      <button type="button" onclick="saveNewWorker()" class="w-full min-h-11 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg">
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Save &amp; Add to Attendance</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    let selectedWorkerRole = 'Duct Tech';
+
+    function openNewWorkerSheet() {
+      const sheet = document.getElementById('new-worker-sheet');
+      sheet.classList.remove('hidden');
+      sheet.classList.add('flex');
+    }
+
+    function closeNewWorkerSheet() {
+      const sheet = document.getElementById('new-worker-sheet');
+      sheet.classList.add('hidden');
+      sheet.classList.remove('flex');
+    }
+
+    function selectWorkerRole(btn, role) {
+      selectedWorkerRole = role;
+      document.querySelectorAll('.role-chip').forEach(el => {
+        el.className = 'role-chip inline-flex items-center min-h-9 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-sm';
+      });
+      btn.className = 'role-chip inline-flex items-center min-h-9 px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-sm';
+    }
+
+    function saveNewWorker() {
+      const input = document.getElementById('new-worker-name');
+      const name = input.value.trim() || 'New Worker';
+      input.value = '';
+      closeNewWorkerSheet();
+      showToast('Added ' + name + ' (' + selectedWorkerRole + ') to attendance');
+    }
+
+    function openHistorySheet(workerName, summaryText) {
+      document.getElementById('history-worker-title').textContent = 'Work Log: ' + workerName;
+      document.getElementById('history-worker-summary').textContent = 'Since day 1 until today · ' + summaryText;
+      const sheet = document.getElementById('worker-history-sheet');
+      sheet.classList.remove('hidden');
+      sheet.classList.add('flex');
+    }
+
+    function closeHistorySheet() {
+      const sheet = document.getElementById('worker-history-sheet');
+      sheet.classList.add('hidden');
+      sheet.classList.remove('flex');
+    }
+  </script>
+
+  <!-- Worker Full Work History Bottom Sheet -->
+  <div id="worker-history-sheet" class="hidden fixed inset-0 z-30 bg-light-on-surface/40 items-end justify-center" role="dialog" aria-modal="true" aria-label="Worker Full Work History">
+    <div class="w-full max-w-md bg-light-surface-container-lowest rounded-t-xl border-t border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div>
+          <h2 id="history-worker-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Worker Work Log</h2>
+          <p id="history-worker-summary" class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Since day 1 until today</p>
+        </div>
+        <button type="button" onclick="closeHistorySheet()" aria-label="Close" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-low text-light-on-surface">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-gutter-xs">
+        <div class="p-gutter-md rounded-lg bg-light-surface-container-lowest border border-dashed border-light-primary flex items-center justify-between gap-gutter-sm">
+          <div>
+            <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">B3 · Apt 304</p>
+            <p class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Copper Piping + 4 Indoor Units</p>
+          </div>
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-info-container text-on-info-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">Today</span>
+        </div>
+
+        <div class="p-gutter-md rounded-lg bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+          <div>
+            <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">B3 · Apt 302</p>
+            <p class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Copper Piping + Drain &amp; Insulation</p>
+          </div>
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">Dec 6</span>
+        </div>
+
+        <div class="p-gutter-md rounded-lg bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+          <div>
+            <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">B1 · Apt 104</p>
+            <p class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">3 Indoor Units Installed</p>
+          </div>
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">Nov 15</span>
+        </div>
+      </div>
+
+      <button type="button" onclick="closeHistorySheet()" class="w-full min-h-11 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg">
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Close</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    let currentLang = 'en';
+    function toggleLanguage() {
+      currentLang = currentLang === 'ar' ? 'en' : 'ar';
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+      document.getElementById('lang-toggle-label').textContent = currentLang === 'ar' ? 'EN' : 'عربي';
+    }
+  </script>
+
+
+</body></html>
