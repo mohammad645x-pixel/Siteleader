@@ -104,7 +104,7 @@ class RoomHardeningTest{
   val name="siteleader-migration-test.db";context.deleteDatabase(name)
   val old=Room.databaseBuilder(context,LegacyV1Database::class.java,name).allowMainThreadQueries().build()
   old.site().insert(SiteEntity("legacy","Legacy Site","LS"));old.worker().insert(WorkerEntity("legacy-worker","legacy","LW1","Legacy Worker"));old.close()
-  val upgraded=Room.databaseBuilder(context,AppDatabase::class.java,name).addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4).addCallback(AppDatabase.CALLBACK).allowMainThreadQueries().build()
+  val upgraded=Room.databaseBuilder(context,AppDatabase::class.java,name).addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5).addCallback(AppDatabase.CALLBACK).allowMainThreadQueries().build()
   try{
    upgraded.openHelper.readableDatabase.query("SELECT name FROM sites WHERE id='legacy'").use{c->assertEquals(true,c.moveToFirst());assertEquals("Legacy Site",c.getString(0))}
    assertEquals(1,upgraded.openHelper.readableDatabase.query("SELECT * FROM workers WHERE id='legacy-worker'").count)
@@ -127,7 +127,7 @@ class RoomHardeningTest{
   sql.execSQL("INSERT INTO hvac_work_tasks(id,apartmentId,title,taskCode,status,scheduledDate,assignedWorkerId,holdReason,completedAt) VALUES('task2','a1','Testing','TEST','PENDING',20000,'w2',NULL,NULL)")
   sql.execSQL("UPDATE room_master_table SET identity_hash='siteleader-room-v3-pending-ksp' WHERE id=42")
   legacy.close()
-  val upgraded=Room.databaseBuilder(context,AppDatabase::class.java,name).addMigrations(MIGRATION_3_4).addCallback(AppDatabase.CALLBACK).allowMainThreadQueries().build()
+  val upgraded=Room.databaseBuilder(context,AppDatabase::class.java,name).addMigrations(MIGRATION_3_4,MIGRATION_4_5).addCallback(AppDatabase.CALLBACK).allowMainThreadQueries().build()
   try{
    assertEquals(2,upgraded.task().forApartment("a1").first().size)
    val migrated=upgraded.taskAssignments().forTask("task1").first()
